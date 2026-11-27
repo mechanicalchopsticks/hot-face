@@ -369,6 +369,8 @@ private struct SessionExerciseRows: View {
         let sections = ExerciseGroupSection.sections(
             for: RoutineDay(name: "", exercises: visible.map { $0.exercises[0] }))
         Section {
+            Toggle("Hide completed", isOn: $hidesCompleted).font(.subheadline).tint(workoutListBlue)
+        } header: {
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: day.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 8) {
@@ -393,12 +395,9 @@ private struct SessionExerciseRows: View {
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
             }
-            .padding(.bottom, 6)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        }
-        Section {
-            Toggle("Hide completed", isOn: $hidesCompleted).font(.subheadline).tint(workoutListBlue)
+            .textCase(nil)
+            .foregroundStyle(.primary)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
         }
         if editMode?.wrappedValue.isEditing == true {
             ForEach(sections) { section in
