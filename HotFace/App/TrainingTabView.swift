@@ -232,9 +232,7 @@ private struct ActiveRoutineView: View {
                     sessionID: UUID(),
                     action: .start(routineID: routine.id, gymID: routine.gymID, dayID: day.id, cycleID: cycle.id)),
                 clock: SystemWorkoutClock())
-            let workout = try store.openWorkout()
-            openWorkout = workout
-            presentedWorkout = workout
+            reload()
         } catch SessionCommandError.missingEquipment {
             startError = "Assigned equipment was deleted. Choose a replacement."
         } catch {

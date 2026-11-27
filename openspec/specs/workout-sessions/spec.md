@@ -128,6 +128,11 @@ The app SHALL represent cardio through instructions and a duration timer. The in
 ### Requirement: Open workout list and actions
 Train SHALL provide the single exercise list for an open workout, show exercise progress and identify the next set. Continue Workout SHALL remain visible while scrolling. The toolbar menu SHALL offer workout management actions, including Finish Workout. Users SHALL be able to hide and restore checked completed entries, swipe for applicable exercise actions, and drag to reorder in edit mode.
 
+#### Scenario: Start a training day
+- **WHEN** the user starts an available day in Train
+- **THEN** the app creates the session and displays its exercise list so the user can review or change what comes next
+- **AND** Continue Workout opens the current set screen when an exercise is pending
+
 #### Scenario: Manage exercises from the set screen
 - **WHEN** the user closes the set screen
 - **THEN** Train shows the open workout’s exercise list
