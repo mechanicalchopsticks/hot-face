@@ -279,6 +279,24 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["workoutSetName"].label, "Row")
     }
 
+    func testAdjustExerciseTilesSaveTheSelectedCounts() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        createDayWithExercises(in: app, names: ["Row"])
+        activateDayAndOpenTrain(in: app)
+        press("Day 1")
+        press("Continue workout")
+        allowWorkoutAccessIfRequested(app)
+        press("More")
+        press("Adjust exercise")
+        tap(app.buttons.matching(NSPredicate(format: "label == 'Decrease' AND value == 'Sets'")).firstMatch)
+        tap(app.buttons.matching(NSPredicate(format: "label == 'Increase' AND value == 'Repetitions'")).firstMatch)
+        press("Save")
+        XCTAssertTrue(app.staticTexts["Set 1 of 3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["11"].exists)
+    }
+
     func testCloseOpensTheWorkoutListForAddingAndReplacingExercises() {
         continueAfterFailure = false
         let app = XCUIApplication()
