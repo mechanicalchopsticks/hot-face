@@ -46,14 +46,18 @@ struct ExerciseEditor: View {
             }
             Section {
                 Toggle("Per side", isOn: $exercise.perSide)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 15, bottom: 6, trailing: 15))
                 ForEach(exercise.segments.indices, id: \.self) { index in
                     segmentRow(index)
+                        .listRowInsets(EdgeInsets(top: 13, leading: 14, bottom: 4, trailing: 14))
                 }
                 .onDelete { exercise.segments.remove(atOffsets: $0) }
                 .onMove { exercise.segments.move(fromOffsets: $0, toOffset: $1) }
                 Button("Add segment", systemImage: "plus") {
                     exercise.segments.append(exercise.segments.last ?? .repetitions(8))
                 }
+                .listRowInsets(EdgeInsets(top: 0, leading: 15, bottom: 0, trailing: 15))
+                .frame(minHeight: 44)
             } header: {
                 Label("Segments in each set", systemImage: "repeat")
             }
@@ -274,7 +278,7 @@ struct ExerciseEditor: View {
             kind = .toFailure
             quantity = nil
         }
-        return VStack {
+        return VStack(alignment: .leading, spacing: 6) {
             Picker(
                 "Segment type",
                 selection: Binding(
@@ -290,14 +294,19 @@ struct ExerciseEditor: View {
                     "Duration", seconds: Binding(get: { quantity }, set: { exercise.segments[index] = .seconds($0) }),
                     range: 1...3600)
             } else if let quantity {
-                Stepper(
-                    value: Binding(
-                        get: { quantity },
-                        set: { exercise.segments[index] = kind.segment(quantity: $0) }),
-                    in: 1...Int.max
-                ) {
-                    Text("Reps: \(quantity)")
+                HStack {
+                    Text("Repetitions").accessibilityHidden(true)
+                    Spacer()
+                    Text(quantity, format: .number).fontWeight(.semibold).monospacedDigit().accessibilityHidden(true)
+                    Stepper(
+                        "Reps: \(quantity)",
+                        value: Binding(
+                            get: { quantity },
+                            set: { exercise.segments[index] = kind.segment(quantity: $0) }),
+                        in: 1...Int.max
+                    ).labelsHidden()
                 }
+                .frame(minHeight: 46)
             }
         }
     }
