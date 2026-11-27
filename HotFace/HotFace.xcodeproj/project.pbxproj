@@ -21,6 +21,8 @@
 		FAB000000000000000000022 /* PrescriptionChangesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000021 /* PrescriptionChangesView.swift */; };
 		FAB000000000000000000012 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000011 /* HistoryView.swift */; };
 		00000000000000000000009D /* WorkoutSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000009C /* WorkoutSessionView.swift */; };
+		10000000000000000000009D /* WorkoutRestPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000009C /* WorkoutRestPreview.swift */; };
+		20000000000000000000009D /* WorkoutRestCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000009C /* WorkoutRestCards.swift */; };
 		C37892203B6E422BB34FE2F4 /* SupersetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D35B8D46EA45DC9A74106C /* SupersetEditor.swift */; };
 		000000000000000000000059 /* StorageTrialWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000058 /* StorageTrialWidget.swift */; };
 		000000000000000000000057 /* StorageTrialRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000056 /* StorageTrialRunner.swift */; };
@@ -99,6 +101,8 @@
 		FAB000000000000000000021 /* PrescriptionChangesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrescriptionChangesView.swift; sourceTree = "<group>"; };
 		FAB000000000000000000011 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		00000000000000000000009C /* WorkoutSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionView.swift; sourceTree = "<group>"; };
+		10000000000000000000009C /* WorkoutRestPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutRestPreview.swift; sourceTree = "<group>"; };
+		20000000000000000000009C /* WorkoutRestCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutRestCards.swift; sourceTree = "<group>"; };
 		80D35B8D46EA45DC9A74106C /* SupersetEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupersetEditor.swift; sourceTree = "<group>"; };
 		000000000000000000000058 /* StorageTrialWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageTrialWidget.swift; sourceTree = "<group>"; };
 		000000000000000000000056 /* StorageTrialRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageTrialRunner.swift; sourceTree = "<group>"; };
@@ -158,6 +162,8 @@
 				FAB000000000000000000021 /* PrescriptionChangesView.swift */,
 				FAB000000000000000000011 /* HistoryView.swift */,
 				00000000000000000000009C /* WorkoutSessionView.swift */,
+				10000000000000000000009C /* WorkoutRestPreview.swift */,
+				20000000000000000000009C /* WorkoutRestCards.swift */,
 				80D35B8D46EA45DC9A74106C /* SupersetEditor.swift */,
 				000000000000000000000069 /* GymSettingsView.swift */,
 				00000000000000000000006B /* EquipmentEditor.swift */,
@@ -316,6 +322,8 @@
 				FAB000000000000000000022 /* PrescriptionChangesView.swift in Sources */,
 				FAB000000000000000000012 /* HistoryView.swift in Sources */,
 				00000000000000000000009D /* WorkoutSessionView.swift in Sources */,
+				10000000000000000000009D /* WorkoutRestPreview.swift in Sources */,
+				20000000000000000000009D /* WorkoutRestCards.swift in Sources */,
 				C37892203B6E422BB34FE2F4 /* SupersetEditor.swift in Sources */,
 				00000000000000000000006A /* GymSettingsView.swift in Sources */,
 				00000000000000000000006C /* EquipmentEditor.swift in Sources */,
