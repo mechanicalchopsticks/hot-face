@@ -108,6 +108,7 @@ final class RoutineEditorUITests: XCTestCase {
         activateDayAndOpenTrain(in: app)
         for session in 1...2 {
             press("Day 1")
+            press("Continue workout")
             if session == 1 { allowWorkoutAccessIfRequested(app) }
             press("Complete set")
             if button("End rest", in: app).exists { press("End rest") }
@@ -121,6 +122,7 @@ final class RoutineEditorUITests: XCTestCase {
             press("Done")
         }
         press("Day 1")
+        press("Continue workout")
         func checkOffer(load: String, reps: Int) {
             let field = button("Load", in: app)
             reveal(field)
@@ -152,6 +154,7 @@ final class RoutineEditorUITests: XCTestCase {
         activateDayAndOpenTrain(in: app)
         for fromTrain in [false, true] {
             press("Day 1")
+            press("Continue workout")
             if !fromTrain { allowWorkoutAccessIfRequested(app) }
             XCTAssertTrue(app.staticTexts["Set 1 of 4"].waitForExistence(timeout: 5))
             press("Complete set")
@@ -195,6 +198,7 @@ final class RoutineEditorUITests: XCTestCase {
         tap(activate)
         press("Train")
         press("Day 1")
+        press("Continue workout")
         allowWorkoutAccessIfRequested(app)
         press("Complete set")
         press("Close")
@@ -253,6 +257,7 @@ final class RoutineEditorUITests: XCTestCase {
         createDayWithExercises(in: app)
         activateDayAndOpenTrain(in: app)
         press("Day 1")
+        press("Continue workout")
         allowWorkoutAccessIfRequested(app)
         press("More")
         XCTAssertTrue(button("Adjust exercise", in: app).waitForExistence(timeout: 5))
@@ -288,6 +293,7 @@ final class RoutineEditorUITests: XCTestCase {
         tap(activate)
         press("Train")
         press("Day 1")
+        press("Continue workout")
         allowWorkoutAccessIfRequested(app)
         press("Complete set")
         let question = app.staticTexts["How did Row feel?"]
@@ -390,6 +396,7 @@ final class RoutineEditorUITests: XCTestCase {
     private func openWorkoutInSpanish(_ app: XCUIApplication) {
         activateDayAndOpenTrain(in: app, spanish: true)
         tap(button("Día 1", in: app))
+        tap(button("Continuar entrenamiento", in: app))
         allowWorkoutAccessIfRequested(app)
         let complete = button("Completar serie", in: app)
         XCTAssertTrue(complete.wait(for: \.isHittable, toEqual: true, timeout: 15), app.debugDescription)
@@ -406,6 +413,7 @@ final class RoutineEditorUITests: XCTestCase {
         press("Create superset")
         activateDayAndOpenTrain(in: app)
         press("Day 1")
+        press("Continue workout")
         allowWorkoutAccessIfRequested(app)
         XCTAssertTrue(app.staticTexts["Superset · Round 1 of 4"].waitForExistence(timeout: 5))
         press("Complete set")
@@ -437,6 +445,7 @@ final class RoutineEditorUITests: XCTestCase {
         activateDayAndOpenTrain(in: app)
         for session in 1...2 {
             press("Day 1")
+            press("Continue workout")
             if session == 1 { allowWorkoutAccessIfRequested(app) }
             press("Complete set")
             press("Close")
@@ -452,6 +461,7 @@ final class RoutineEditorUITests: XCTestCase {
             closeSummary()
         }
         press("Day 1")
+        press("Continue workout")
         let suggestion = button("Continue with current values", in: app)
         app.swipeUp()
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), app.debugDescription)
@@ -466,6 +476,7 @@ final class RoutineEditorUITests: XCTestCase {
         press("Finish workout")
         closeSummary()
         press("Day 1")
+        press("Continue workout")
         app.swipeUp()
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), app.debugDescription)
         press("Close")
@@ -725,6 +736,7 @@ final class RoutineEditorUITests: XCTestCase {
 
         press("Train")
         press("Day 1")
+        press("Continue workout")
         allowWorkoutAccessIfRequested(app)
         for text in ["Push-up", "A7", "Bodyweight", "Slow lowering", "To failure", "Set 1 of 4"] {
             XCTAssertTrue(containsText(text).waitForExistence(timeout: 5), app.debugDescription)
@@ -803,6 +815,7 @@ final class RoutineEditorUITests: XCTestCase {
 
         press("Train")
         press("Day 1")
+        press("Continue workout")
         allowWorkoutAccessIfRequested(app)
         verifyActiveHealthSession(in: app, spanish: false)
         XCTAssertTrue(app.staticTexts["Duration"].exists)
@@ -882,6 +895,7 @@ final class RoutineEditorUITests: XCTestCase {
         tap(activate)
         press("Train")
         press("Day 1")
+        press("Continue workout")
         allowWorkoutAccessIfRequested(app)
         press("Start set")
         XCTAssertTrue(app.staticTexts["Side 1 of 2"].waitForExistence(timeout: 5))

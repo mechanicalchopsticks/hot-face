@@ -65,6 +65,7 @@ final class BandColorUITests: XCTestCase {
         tap(activate)
         tap(button("Train"))
         tap(button("Band Day"))
+        tap(button("Continue workout"))
         let permission = app.switches["UIA.Health.Write.Workouts.SwitchCell.Switch"]
         if permission.waitForExistence(timeout: 5) {
             if permission.value as? String == "0" { permission.tap() }
