@@ -273,6 +273,18 @@ final class RoutineEditorUITests: XCTestCase {
         press("Completar serie")
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         XCTAssertEqual(next.label, "Sentadilla")
+        let hard = button("Difícil", in: app).frame
+        let ok = button("OK", in: app).frame
+        let easy = button("Fácil", in: app).frame
+        XCTAssertEqual(hard.width, ok.width, accuracy: 1)
+        XCTAssertEqual(easy.width, ok.width, accuracy: 1)
+        XCTAssertEqual(ok.midX, app.frame.midX, accuracy: 1)
+        XCTAssertLessThan(question.frame.maxY, ok.minY)
+        XCTAssertLessThan(ok.maxY, next.frame.minY)
+        let restScreen = XCTAttachment(screenshot: app.screenshot())
+        restScreen.name = "Rest with exercise feedback"
+        restScreen.lifetime = .keepAlways
+        add(restScreen)
         for candidate in ["Press", "Sentadilla", "Press"] {
             press("Posponer")
             XCTAssertEqual(next.label, candidate)

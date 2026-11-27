@@ -151,6 +151,7 @@
         }
       }
     },
+    "This card closes when you answer." : {"localizations" : {"es" : {"stringUnit" : {"state" : "translated", "value" : "Al responder, se cierra esta tarjeta."}}}},
     "This note will be deleted when you save." : {
       "localizations" : {
         "es" : {

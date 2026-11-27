@@ -39,143 +39,77 @@ struct WorkoutSessionView: View {
         let next = workout.nextSet
         let startingID = rest == nil && workout.timer == nil && next?.number == 1 ? next?.exercise.id : nil
         return NavigationStack {
-            List {
-                let activity = SessionActivityController.shared
-                if activity.showingSession != workout.id {
-                    Button("Show on Lock Screen") { Task { await activity.show(workout.id) } }
-                    if activity.controlsUnavailable { Text("Lock Screen controls are unavailable.") }
-                }
-                switch HealthWorkoutController.shared.status {
-                case .denied: Text("Allow workouts in Health for reliable Lock Screen updates.")
-                case .unavailable: Text("Health is unavailable. Lock Screen updates may be delayed.")
-                default: EmptyView()
-                }
-                if activity.canRequestSounds {
-                    Button("Enable workout sounds on Lock Screen") { Task { await activity.requestSounds() } }
-                }
-                if activity.cuesUnavailable { Text("Lock Screen sounds are unavailable. Check notification settings.") }
-                if let rest {
-                    Section {
-                        WorkoutRestCountdown(remaining: rest.endsAt.timeIntervalSince(date))
-                        HStack {
-                            Button("−0:15") { adjustRest(rest, by: .shorten) }
-                                .accessibilityLabel("Shorten rest by 15 seconds")
-                            Spacer()
-                            Button("+0:15") { adjustRest(rest, by: .extend) }
-                                .accessibilityLabel("Extend rest by 15 seconds")
-                        }
-                        .buttonStyle(.bordered)
-                        if let target = rest.feedbackTarget {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("How did \(target.name) feel?").font(.headline)
-                                HStack {
-                                    Button("Hard") { respondToRest(.answerRestFeedback(setID: rest.id, effort: .hard)) }
-                                    Button {
-                                        respondToRest(.answerRestFeedback(setID: rest.id, effort: nil))
-                                    } label: {
-                                        Text(verbatim: "OK")
-                                    }
-                                    Button("Easy") { respondToRest(.answerRestFeedback(setID: rest.id, effort: .easy)) }
-                                }
-                                .buttonStyle(.bordered)
+            ZStack {
+                if let rest, let set = workout.nextSet {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            WorkoutRestCards(
+                                remaining: rest.endsAt.timeIntervalSince(date),
+                                feedbackExercise: rest.feedbackTarget?.name,
+                                completedSet: rest.completedSetNumber,
+                                heading: transitionHeading,
+                                adjust: { adjustRest(rest, by: $0) },
+                                answer: { respondToRest(.answerRestFeedback(setID: rest.id, effort: $0)) },
+                                correct: { correcting = rest }
+                            ) {
+                                setContent(set, rest: rest, at: date)
                             }
+                            sessionNotices
                         }
-                        Button("Correct set") { correcting = rest }
-                        Label("Set \(rest.completedSetNumber) completed", systemImage: "checkmark.circle")
-                    } header: {
-                        Text("Rest")
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
                     }
-                }
-                if let set = workout.nextSet {
-                    Section {
-                        HStack {
-                            WorkoutSetHeader(name: set.exercise.name, number: set.number, count: set.count)
-                            if rest != nil, let action = workout.postponeAction {
-                                Spacer()
-                                Button("Postpone") { respondToRest(action) }
-                                    .buttonStyle(.bordered)
-                            }
-                        }
-                        if let round = workout.nextSupersetRound {
-                            Text("Superset · Round \(round.number) of \(round.count)")
-                            ForEach(workout.roundMembers) { member in
-                                HStack {
-                                    Text(verbatim: member.exercise.name)
-                                    Spacer()
-                                    switch member.status {
-                                    case .completed: Label("Completed", systemImage: "checkmark")
-                                    case .current:
-                                        if let rest {
-                                            let title: LocalizedStringKey =
-                                                rest.startsNextRound ? "Starts next round" : "Next exercise"
-                                            Label(title, systemImage: "arrow.right")
-                                        } else {
-                                            Label("Current", systemImage: "play.fill")
-                                        }
-                                    case .upcoming: Text("Upcoming")
-                                    case .skipped: Text("Skipped")
-                                    }
-                                }.fontWeight(member.status == .current ? .bold : .regular)
-                                    .accessibilityElement(children: .combine)
-                            }
-                        }
-                        if let timer = workout.timer {
-                            if set.exercise.perSide { Text("Side \(timer.sideNumber) of 2") }
-                            if set.exercise.segments.count > 1 {
-                                Text("Hold \(timer.holdNumber) of \(set.exercise.segments.count)")
-                            }
-                            WorkoutPhaseView(workout: timer, at: date)
-                        }
-                        WorkoutSetPrescription(
-                            exercise: set.exercise, equipment: set.equipment, gymID: workout.prescription.gymID)
-                    } header: {
-                        if rest != nil
-                            || (workout.timer == nil && workout.rest == nil
-                                && workout.transition == .nextSupersetMember)
-                        {
-                            switch workout.transition {
-                            case .nextSet: Text("Next set")
-                            case .nextExercise: Text("Next exercise")
-                            case .nextSupersetMember: Text("Next superset member")
-                            case nil: EmptyView()
-                            }
-                        } else if workout.timer == nil {
-                            Text("Ready")
-                        }
-                    }
-                    if let progression, progression.exerciseID == startingID {
-                        Section("Progression suggestion") {
-                            switch progression.advice {
-                            case .adjustManually:
-                                Text("Review this exercise manually at your current effort balance.")
-                                Button("Adjust exercise") { adjusting = set.exercise }
-                            case .suggested(let suggestion):
-                                ProgressionFields(suggestion: suggestion, loads: progression.loads) {
-                                    load, repetitions in
-                                    do {
-                                        let store = try TrainingStorage.openStore()
-                                        try store.acceptProgressionSuggestion(
-                                            suggestion, load: load, repetitions: repetitions,
-                                            routineID: workout.prescription.routineID,
-                                            exerciseID: set.exercise.id, sessionID: workout.id,
-                                            clock: SystemWorkoutClock(), mode: progressionMode)
-                                        self.progression = nil
-                                        try reload(from: store)
-                                    } catch {
-                                        refresh()
-                                        loadProgression(for: startingID)
-                                        actionError = "Could not update workout"
-                                    }
-                                }.id(progression.id)
-                            }
-                            Button("Continue with current values") {
-                                declinedProgressionFor = set.exercise.id
-                                self.progression = nil
-                            }
-                        }
-                    }
+                    .background(Color(uiColor: .systemGroupedBackground))
                 } else {
-                    Label("All sets completed", systemImage: "checkmark.circle")
+                    List {
+                        sessionNotices
+                        if let set = workout.nextSet {
+                            Section {
+                                setContent(set, rest: nil, at: date)
+                            } header: {
+                                if workout.timer == nil {
+                                    if workout.rest == nil, workout.transition == .nextSupersetMember {
+                                        Text("Next superset member")
+                                    } else {
+                                        Text("Ready")
+                                    }
+                                }
+                            }
+                            if let progression, progression.exerciseID == startingID {
+                                Section("Progression suggestion") {
+                                    switch progression.advice {
+                                    case .adjustManually:
+                                        Text("Review this exercise manually at your current effort balance.")
+                                        Button("Adjust exercise") { adjusting = set.exercise }
+                                    case .suggested(let suggestion):
+                                        ProgressionFields(suggestion: suggestion, loads: progression.loads) {
+                                            load, repetitions in
+                                            do {
+                                                let store = try TrainingStorage.openStore()
+                                                try store.acceptProgressionSuggestion(
+                                                    suggestion, load: load, repetitions: repetitions,
+                                                    routineID: workout.prescription.routineID,
+                                                    exerciseID: set.exercise.id, sessionID: workout.id,
+                                                    clock: SystemWorkoutClock(), mode: progressionMode)
+                                                self.progression = nil
+                                                try reload(from: store)
+                                            } catch {
+                                                refresh()
+                                                loadProgression(for: startingID)
+                                                actionError = "Could not update workout"
+                                            }
+                                        }.id(progression.id)
+                                    }
+                                    Button("Continue with current values") {
+                                        declinedProgressionFor = set.exercise.id
+                                        self.progression = nil
+                                    }
+                                }
+                            }
+                        } else {
+                            Label("All sets completed", systemImage: "checkmark.circle")
+                        }
+                    }
                 }
             }
             .navigationTitle(Text(verbatim: workout.prescription.day.name))
@@ -248,6 +182,78 @@ struct WorkoutSessionView: View {
                 Button("OK") {}
             }
         }
+    }
+
+    private var transitionHeading: LocalizedStringKey? {
+        switch workout.transition {
+        case .nextSet: "Next set"
+        case .nextExercise: "Next exercise"
+        case .nextSupersetMember: "Next superset member"
+        case nil: nil
+        }
+    }
+
+    @ViewBuilder
+    private var sessionNotices: some View {
+        let activity = SessionActivityController.shared
+        if activity.showingSession != workout.id {
+            Button("Show on Lock Screen") { Task { await activity.show(workout.id) } }
+            if activity.controlsUnavailable { Text("Lock Screen controls are unavailable.") }
+        }
+        switch HealthWorkoutController.shared.status {
+        case .denied: Text("Allow workouts in Health for reliable Lock Screen updates.")
+        case .unavailable: Text("Health is unavailable. Lock Screen updates may be delayed.")
+        default: EmptyView()
+        }
+        if activity.canRequestSounds {
+            Button("Enable workout sounds on Lock Screen") { Task { await activity.requestSounds() } }
+        }
+        if activity.cuesUnavailable { Text("Lock Screen sounds are unavailable. Check notification settings.") }
+    }
+
+    @ViewBuilder
+    private func setContent(_ set: OpenWorkout.PendingSet, rest: OpenWorkout.Rest?, at date: Date) -> some View {
+        HStack {
+            WorkoutSetHeader(name: set.exercise.name, number: set.number, count: set.count)
+            if rest != nil, let action = workout.postponeAction {
+                Spacer()
+                Button("Postpone") { respondToRest(action) }
+                    .buttonStyle(.bordered)
+            }
+        }
+        if rest != nil { Divider() }
+        if let round = workout.nextSupersetRound {
+            Text("Superset · Round \(round.number) of \(round.count)")
+            ForEach(workout.roundMembers) { member in
+                HStack {
+                    Text(verbatim: member.exercise.name)
+                    Spacer()
+                    switch member.status {
+                    case .completed: Label("Completed", systemImage: "checkmark")
+                    case .current:
+                        if let rest {
+                            let title: LocalizedStringKey =
+                                rest.startsNextRound ? "Starts next round" : "Next exercise"
+                            Label(title, systemImage: "arrow.right")
+                        } else {
+                            Label("Current", systemImage: "play.fill")
+                        }
+                    case .upcoming: Text("Upcoming")
+                    case .skipped: Text("Skipped")
+                    }
+                }.fontWeight(member.status == .current ? .bold : .regular)
+                    .accessibilityElement(children: .combine)
+            }
+        }
+        if let timer = workout.timer {
+            if set.exercise.perSide { Text("Side \(timer.sideNumber) of 2") }
+            if set.exercise.segments.count > 1 {
+                Text("Hold \(timer.holdNumber) of \(set.exercise.segments.count)")
+            }
+            WorkoutPhaseView(workout: timer, at: date)
+        }
+        WorkoutSetPrescription(
+            exercise: set.exercise, equipment: set.equipment, gymID: workout.prescription.gymID)
     }
 
     private func loadProgression(for exerciseID: UUID?) {
@@ -492,17 +498,18 @@ struct WorkoutSetHeader: View {
 struct WorkoutRestCountdown: View {
     @Environment(\.locale) private var locale
     let remaining: TimeInterval
+    var font: Font = .largeTitle.bold()
 
     var body: some View {
         let duration = Duration.seconds(max(0, ceil(remaining)))
         Text(verbatim: duration.formatted(.time(pattern: .minuteSecond).locale(locale)))
-            .font(.largeTitle.monospacedDigit().bold())
+            .font(font.monospacedDigit())
             .accessibilityLabel(Text("Rest remaining"))
             .accessibilityValue(Text(verbatim: duration.formatted(.units().locale(locale))))
     }
 }
 
-private struct WorkoutSetPrescription: View {
+struct WorkoutSetPrescription: View {
     @Environment(\.locale) private var locale
     let exercise: ExercisePrescription
     let equipment: EquipmentDescription?
