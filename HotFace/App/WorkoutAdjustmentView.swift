@@ -19,7 +19,8 @@ struct WorkoutAdjustmentView: View {
         NavigationStack {
             Form {
                 Section {
-                    if exercise.segments.count == 1, case .repetitions(let reps) = exercise.segments[0] {
+                    switch singleSegment {
+                    case .repetitions(let reps):
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
                                 setCount
@@ -30,24 +31,21 @@ struct WorkoutAdjustmentView: View {
                                 repetitions(reps, at: 0)
                             }
                         }
-                    } else {
+                    case .seconds(let count):
                         setCount
-                        ForEach(exercise.segments.indices, id: \.self) { index in
-                            switch exercise.segments[index] {
-                            case .repetitions(let count):
-                                repetitions(count, at: index)
-                            case .seconds(let count):
-                                DurationPicker(
-                                    "Duration",
-                                    seconds: Binding(get: { count }, set: { exercise.segments[index] = .seconds($0) }),
-                                    range: 1...3600
-                                )
-                                .padding(14)
-                                .background(.background, in: .rect(cornerRadius: 16))
-                            case .toFailure:
-                                Label("To failure", systemImage: "flag.checkered").padding(14)
-                            }
+                        durationPicker(count, at: 0)
+                            .padding(14)
+                            .background(.background, in: .rect(cornerRadius: 16))
+                    case .toFailure:
+                        setCount
+                        Label {
+                            Text(TrainingDisplayFormat.toFailure(locale: locale))
+                        } icon: {
+                            Image(systemName: "flag.checkered")
                         }
+                        .padding(14)
+                    case nil:
+                        setCount
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 5) {
@@ -63,6 +61,16 @@ struct WorkoutAdjustmentView: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
+
+                if exercise.segments.count > 1 {
+                    Section {
+                        ForEach(exercise.segments.indices, id: \.self) { index in
+                            groupedSegment(at: index)
+                        }
+                    } header: {
+                        Label("Segments in each set", systemImage: "repeat")
+                    }
+                }
 
                 if let gym, let equipment = gym.equipment(withID: exercise.equipmentID) {
                     Section {
@@ -130,6 +138,59 @@ struct WorkoutAdjustmentView: View {
             }
             .alert("Could not update workout", isPresented: $failed) { Button("OK") {} }
         }
+    }
+
+    private var singleSegment: ExerciseSegment? {
+        exercise.segments.count == 1 ? exercise.segments.first : nil
+    }
+
+    @ViewBuilder private func groupedSegment(at index: Int) -> some View {
+        switch exercise.segments[index] {
+        case .repetitions(let count):
+            Stepper(
+                value: Binding(get: { count }, set: { exercise.segments[index] = .repetitions($0) }),
+                in: 1...Int.max
+            ) {
+                HStack {
+                    segmentLabel(Text("Repetitions"), symbol: "repeat", index: index)
+                    Spacer()
+                    Text(count, format: .number).font(.title3.weight(.semibold)).monospacedDigit()
+                }
+            }
+        case .seconds(let count):
+            DisclosureGroup {
+                durationPicker(count, at: index)
+            } label: {
+                HStack {
+                    segmentLabel(Text("Timed hold"), symbol: "timer", index: index)
+                    Spacer()
+                    Text(verbatim: TrainingDisplayFormat.duration(seconds: count, locale: locale))
+                        .font(.title3.weight(.semibold)).monospacedDigit()
+                }
+            }
+        case .toFailure:
+            segmentLabel(Text(TrainingDisplayFormat.toFailure(locale: locale)), symbol: "flag.checkered", index: index)
+        }
+    }
+
+    private func segmentLabel(_ title: Text, symbol: String, index: Int) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Segment \(index + 1)").font(.caption).foregroundStyle(.secondary)
+                title.font(.body.weight(.medium))
+            }
+        } icon: {
+            Image(systemName: symbol)
+        }
+        .labelStyle(ExerciseEditorLabelStyle())
+        .padding(.vertical, 4)
+    }
+
+    private func durationPicker(_ count: Int, at index: Int) -> some View {
+        DurationPicker(
+            "Duration",
+            seconds: Binding(get: { count }, set: { exercise.segments[index] = .seconds($0) }),
+            range: 1...3600)
     }
 
     private var setCount: some View {
