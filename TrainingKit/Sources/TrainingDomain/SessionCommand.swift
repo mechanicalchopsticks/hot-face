@@ -26,6 +26,7 @@ public struct SessionCommand: Codable, Equatable, Sendable {
         case logCurrentSet(exerciseID: UUID, number: Int)
         case controlTimer(exerciseID: UUID, number: Int, expectedRevision: Int, action: WorkoutAction)
         case skipAndAdvance(exerciseID: UUID)
+        case restoreExercise(exerciseID: UUID)
         case rateFinished(exerciseID: UUID, effort: Effort)
         case correctSet(id: UUID, performance: SetPerformance)
         case rate(exerciseID: UUID, effort: Effort)

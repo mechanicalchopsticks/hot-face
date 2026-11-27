@@ -42,6 +42,12 @@ The app SHALL allow the user to change the weight, set count, repetitions, durat
 ### Requirement: Exercise order and skips
 The app SHALL allow the user to postpone an exercise, select another pending exercise, return to the postponed exercise and skip exercises. Changes to session order SHALL preserve the usual order.
 
+#### Scenario: Restore an omitted exercise
+- **WHEN** the user restores a skipped exercise from its row during an open workout
+- **THEN** its completed sets are retained and its remaining sets become pending
+- **AND** restoring it during another timed set leaves that set and its timer running
+- **AND** if only skipped exercises remain, the session stays open on the list until the user restores an exercise or explicitly finishes
+
 #### Scenario: An occupied station
 - **WHEN** the user postpones an exercise, performs another and returns to the first
 - **THEN** the app retains progress for both exercises without recording a routine change
@@ -71,7 +77,7 @@ The app SHALL permanently close a session when the user finishes it, retain perf
 - **THEN** the app retains both sets, allows a rating for the partial exercise and leaves no pending work for another session
 
 #### Scenario: Last exercise
-- **WHEN** the user finishes the last set of the last pending exercise and all other exercises are complete or skipped
+- **WHEN** the user finishes the last set of the last pending exercise and all other exercises are complete
 - **THEN** the app shows the finished workout immediately without starting a final rest
 
 ### Requirement: Open session recovery

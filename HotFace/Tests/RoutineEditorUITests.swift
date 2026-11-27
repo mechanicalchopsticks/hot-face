@@ -250,6 +250,35 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Curl"].waitForExistence(timeout: 5))
     }
 
+    func testDayOpensListAndSkippedExerciseCanBeRestored() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        createDayWithExercises(in: app, names: ["Row", "Press"], sets: 1)
+        activateDayAndOpenTrain(in: app)
+        press("Day 1")
+        let resume = button("Continue workout", in: app)
+        XCTAssertTrue(resume.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["workoutSetName"].exists)
+
+        swipeWorkoutRow("Row", in: app)
+        press("Skip exercise")
+        swipeWorkoutRow("Press", in: app)
+        press("Skip exercise")
+        XCTAssertTrue(resume.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        swipeWorkoutRow("Press", in: app)
+        press("Restore exercise")
+        press("Continue workout")
+        allowWorkoutAccessIfRequested(app)
+        press("Complete set")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        swipeWorkoutRow("Row", in: app)
+        press("Restore exercise")
+        XCTAssertTrue(resume.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        press("Continue workout")
+        XCTAssertEqual(app.staticTexts["workoutSetName"].label, "Row")
+    }
+
     func testCloseOpensTheWorkoutListForAddingAndReplacingExercises() {
         continueAfterFailure = false
         let app = XCUIApplication()

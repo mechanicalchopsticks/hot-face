@@ -128,15 +128,14 @@ struct SessionWriter {
                 var plan = state.prescription
                 if action == .cancel {
                     plan.timer = nil
+                    plan.timedExerciseID = nil
                     plan.timerStartRevision = next.revision
                 } else {
                     plan.timer = next
+                    plan.timedExerciseID = id
                 }
                 try session.updatePrescription(plan)
             }
-        case .skipAndAdvance(let id):
-            _ = try perform(.skip(exerciseID: id), at: date)
-            try finishIfResolved(openSession(), at: date)
         case .completeSet(let id, let number, let performance):
             let session = try openSession()
             let target = try session.exercise(id)
@@ -323,11 +322,22 @@ struct SessionWriter {
                 context.insert(progression)
             }
             progression.balance = min(2, max(-2, progression.balance + (effort == .easy ? 1 : -1)))
-        case .skip(let id):
+        case .skip(let id), .skipAndAdvance(let id):
             let session = try openSession()
             _ = try session.exercise(id)
             guard !session.skippedExerciseIDs.contains(id) else { return .alreadyApplied }
             session.skippedExerciseIDs.append(id)
+        case .restoreExercise(let id):
+            let session = try openSession()
+            _ = try session.exercise(id)
+            guard session.skippedExerciseIDs.contains(id) else { return .alreadyApplied }
+            var plan = try session.prescription
+            if plan.timer != nil, plan.timedExerciseID == nil {
+                // Older sessions inferred the timer's exercise from the pending order.
+                plan.timedExerciseID = try workout(session, at: date).nextSet?.exercise.id
+                try session.updatePrescription(plan)
+            }
+            session.skippedExerciseIDs.removeAll { $0 == id }
         case .discard:
             let session = try openSession()
             let sets = try context.fetch(
@@ -341,6 +351,7 @@ struct SessionWriter {
             var plan = try session.prescription
             if plan.timer != nil {
                 plan.timer = nil
+                plan.timedExerciseID = nil
                 try session.updatePrescription(plan)
             }
             let sets = try context.fetch(
@@ -360,7 +371,7 @@ struct SessionWriter {
     }
 
     private func finishIfResolved(_ session: V1.Session, at date: Date) throws {
-        guard try workout(session, at: date).nextSet == nil else { return }
+        guard session.skippedExerciseIDs.isEmpty, try workout(session, at: date).nextSet == nil else { return }
         var plan = try session.prescription
         plan.summaryPending = true
         try session.updatePrescription(plan)
@@ -440,6 +451,7 @@ struct SessionWriter {
         }
         var plan = try session.prescription
         plan.timer = nil
+        plan.timedExerciseID = nil
         try session.updatePrescription(plan)
         _ = try perform(.logSet(exerciseID: set.exercise.id, number: set.number, performance: performance), at: date)
     }

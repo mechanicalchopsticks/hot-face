@@ -212,6 +212,13 @@ public struct OpenWorkout: Identifiable, Sendable {
         candidates.sort {
             ($0.block, $0.round, $0.index, $0.set.number) < ($1.block, $1.round, $1.index, $1.set.number)
         }
+        if let timer = prescription.timer, let id = prescription.timedExerciseID,
+            let index = candidates.firstIndex(where: { $0.set.exercise.id == id && $0.set.number == timer.setNumber }),
+            index != 0
+        {
+            let active = candidates.remove(at: index)
+            candidates.insert(active, at: 0)
+        }
         eligibleBlockIDs = eligibleBlockPositions.sorted { $0.value < $1.value }.map(\.key)
         pendingExercises = remaining
         let pending = candidates.first?.set

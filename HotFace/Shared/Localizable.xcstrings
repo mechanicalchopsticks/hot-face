@@ -3076,6 +3076,16 @@
         }
       }
     },
+    "Restore exercise" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar ejercicio"
+          }
+        }
+      }
+    },
     "Rest remaining" : {
       "localizations" : {
         "es" : {

@@ -75,6 +75,7 @@ private struct ActiveRoutineView: View {
                                 .font(.headline).frame(maxWidth: .infinity, minHeight: 31)
                         }
                         .buttonStyle(.borderedProminent)
+                        .disabled(openWorkout.nextSet == nil)
                         .tint(workoutListBlue)
                         .controlSize(.large)
                         .padding(.horizontal, 16)
@@ -160,10 +161,12 @@ private struct ActiveRoutineView: View {
 
     private func workoutMenu(_ workout: OpenWorkout) -> some View {
         Menu {
-            if workout.timer == nil, let set = workout.nextSet {
+            if workout.timer == nil {
                 Button("Add exercise", systemImage: "plus") { workoutEdit = .add }
-                Button("Replace exercise", systemImage: "arrow.triangle.2.circlepath") {
-                    workoutEdit = .replace(set.exercise.id)
+                if let set = workout.nextSet {
+                    Button("Replace exercise", systemImage: "arrow.triangle.2.circlepath") {
+                        workoutEdit = .replace(set.exercise.id)
+                    }
                 }
                 if workout.pendingExercises.count >= 2
                     || workout.pendingExercises.contains(where: { $0.supersetID != nil })
@@ -454,6 +457,12 @@ private struct SessionExerciseRows: View {
                                         apply(.moveExercise(id: exercise.id, toFront: true))
                                     } label: {
                                         Image(systemName: "arrow.up.to.line").accessibilityLabel("Select exercise")
+                                    }.tint(workoutListBlue)
+                                } else if workout.skippedExerciseIDs.contains(exercise.id) {
+                                    Button {
+                                        apply(.restoreExercise(exerciseID: exercise.id))
+                                    } label: {
+                                        Image(systemName: "arrow.uturn.backward").accessibilityLabel("Restore exercise")
                                     }.tint(workoutListBlue)
                                 }
                             }

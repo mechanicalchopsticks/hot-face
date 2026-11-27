@@ -377,6 +377,7 @@ struct WorkoutSessionView: View {
         SessionActivityController.shared.refresh()
         if let updated = open, updated.id == workout.id {
             workout = updated
+            if updated.nextSet == nil && !updated.skippedExerciseIDs.isEmpty { dismiss() }
         } else {
             summary = try store.workoutSummary(id: workout.id)
         }
