@@ -300,6 +300,29 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["11"].exists)
     }
 
+    func testAdjustAndSaveTwoDifferentSegments() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        createDayWithExercises(in: app, names: ["Bridge"])
+        press("Bridge")
+        press("Add segment")
+        tap(app.segmentedControls.buttons.matching(identifier: "Seconds").element(boundBy: 1))
+        tap(app.navigationBars["Edit exercise"].buttons["BackButton"])
+        activateDayAndOpenTrain(in: app)
+        press("Day 1")
+        press("Continue workout")
+        allowWorkoutAccessIfRequested(app)
+        press("More")
+        press("Adjust exercise")
+        tap(app.steppers.firstMatch.buttons.element(boundBy: 1))
+        tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Timed hold")).firstMatch)
+        tap(app.buttons["durationSeconds"])
+        press("15")
+        press("Save")
+        XCTAssertTrue(app.staticTexts["11 reps + 0:15"].waitForExistence(timeout: 5), app.debugDescription)
+    }
+
     func testCloseOpensTheWorkoutListForAddingAndReplacingExercises() {
         continueAfterFailure = false
         let app = XCUIApplication()

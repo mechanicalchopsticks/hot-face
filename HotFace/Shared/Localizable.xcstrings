@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Segment %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segmento %lld"
+          }
+        }
+      }
+    },
+    "Timed hold" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostenimiento"
+          }
+        }
+      }
+    },
     "Exercise details" : {
       "localizations" : {
         "es" : {
