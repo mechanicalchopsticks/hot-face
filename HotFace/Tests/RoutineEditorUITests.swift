@@ -227,6 +227,32 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Curl"].waitForExistence(timeout: 5))
     }
 
+    func testCloseOpensTheWorkoutListForAddingAndReplacingExercises() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        createDayWithExercises(in: app)
+        activateDayAndOpenTrain(in: app)
+        press("Day 1")
+        allowWorkoutAccessIfRequested(app)
+        press("More")
+        XCTAssertTrue(button("Adjust exercise", in: app).waitForExistence(timeout: 5))
+        XCTAssertFalse(button("Exercises", in: app).exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)).tap()
+        press("Close")
+
+        press("Add exercise")
+        press("Row")
+        XCTAssertTrue(app.navigationBars["Train"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Row").count, 2)
+        press("Replace exercise")
+        press("Press")
+        XCTAssertTrue(app.navigationBars["Train"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Press").count, 2)
+        press("Continue workout")
+        XCTAssertEqual(app.staticTexts["workoutSetName"].label, "Press")
+    }
+
     func testInlineFeedbackKeepsCompletedExerciseWhenPreviewChanges() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -244,13 +270,12 @@ final class RoutineEditorUITests: XCTestCase {
         let question = app.staticTexts["How did Row feel?"]
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         for choice in ["Hard", "OK", "Easy"] { XCTAssertTrue(button(choice, in: app).exists) }
-        press("More")
-        press("Exercises")
+        press("Close")
         let curl = app.staticTexts.matching(identifier: "Curl").allElementsBoundByIndex.last(where: \.isHittable)
         guard let curl else { return XCTFail("Missing Curl in the exercise list") }
         curl.swipeLeft()
         press("Select exercise")
-        XCTAssertTrue(app.navigationBars["Exercises"].waitForNonExistence(timeout: 5))
+        press("Continue workout")
         XCTAssertEqual(app.staticTexts["workoutSetName"].label, "Curl")
         XCTAssertTrue(question.exists)
         press("Hard")
@@ -365,11 +390,11 @@ final class RoutineEditorUITests: XCTestCase {
         press("Complete set")
         XCTAssertTrue(app.staticTexts["Press"].exists)
         XCTAssertFalse(button("End rest", in: app).exists)
-        press("More")
-        press("Exercises")
+        press("Close")
         press("Supersets")
         press("Dissolve superset")
         press("This workout only")
+        press("Continue workout")
         XCTAssertTrue(app.staticTexts["Row"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Set 2 of 4"].exists)
         XCTAssertFalse(app.staticTexts["Superset · Round 2 of 4"].exists)
@@ -379,6 +404,13 @@ final class RoutineEditorUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         func press(_ title: String) { tap(button(title, in: app)) }
+        func closeSummary() {
+            let bar = app.navigationBars["Workout summary"]
+            let done = bar.buttons["Done"]
+            XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
+            done.tap()
+            XCTAssertTrue(bar.waitForNonExistence(timeout: 8), app.debugDescription)
+        }
         createDayWithExercises(in: app)
         activateDayAndOpenTrain(in: app)
         for session in 1...2 {
@@ -394,34 +426,31 @@ final class RoutineEditorUITests: XCTestCase {
             let easy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Easy'")).firstMatch
             XCTAssertTrue(easy.waitForExistence(timeout: 5), app.debugDescription)
             tap(easy)
-            press("Done")
+            closeSummary()
         }
         press("Day 1")
         let suggestion = button("Continue with current values", in: app)
         app.swipeUp()
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), app.debugDescription)
         tap(suggestion)
-        press("More")
-        press("Exercises")
-        let exerciseList = app.navigationBars["Exercises"]
-        tap(exerciseList.buttons["Close"])
-        XCTAssertTrue(exerciseList.waitForNonExistence(timeout: 5))
+        press("Close")
+        press("Continue workout")
         app.swipeUp()
         XCTAssertFalse(suggestion.exists)
         tap(app.navigationBars["Day 1"].buttons["Close"])
         press("Finish workout")
         press("Finish workout")
-        press("Done")
+        closeSummary()
         press("Day 1")
         app.swipeUp()
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), app.debugDescription)
-        press("More")
-        press("Exercises")
+        press("Close")
         press("Supersets")
         selectSupersetMembers(in: app)
         tap(app.steppers["Rounds: 4"].buttons.element(boundBy: 1))
         press("Create superset")
         press("Save as usual")
+        press("Continue workout")
         XCTAssertTrue(app.staticTexts["Superset · Round 1 of 5"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Row"].exists)
         app.swipeUp()
@@ -468,9 +497,10 @@ final class RoutineEditorUITests: XCTestCase {
     private func selectSupersetMembers(in app: XCUIApplication, names: [String] = ["Row", "Press"]) {
         for name in names {
             let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-            XCTAssertTrue(toggle.waitForExistence(timeout: 5), app.debugDescription)
-            toggle.switches.firstMatch.tap()
-            XCTAssertEqual(toggle.value as? String, "1", toggle.debugDescription)
+            XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)
+            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, toggle.debugDescription)
         }
     }
 

@@ -37,6 +37,7 @@ private struct ActiveRoutineView: View {
     @State private var cycle: RoutineCycle?
     @State private var openWorkout: OpenWorkout?
     @State private var presentedWorkout: OpenWorkout?
+    @State private var declinedProgressionFor: UUID?
     @State private var updateFailed = false
     @State private var discardID: UUID?
     @State private var confirmsFinish = false
@@ -57,21 +58,25 @@ private struct ActiveRoutineView: View {
                 } else if let openWorkout {
                     let boundary = presentedWorkout == nil ? openWorkout.nextBoundary : nil
                     List {
-                        SessionExerciseRows(workout: openWorkout, header: openWorkout.prescription.day.name) { action in
-                            do {
-                                _ = try TrainingStorage.openStore().apply(
-                                    SessionCommand(sessionID: openWorkout.id, action: action),
-                                    clock: SystemWorkoutClock())
-                                reload()
-                                SessionActivityController.shared.refresh()
-                            } catch {
-                                updateFailed = true
-                                reload()
-                            }
+                        SessionExerciseRows(workout: openWorkout) { action in
+                            do { try apply(action, to: openWorkout.id) } catch { updateFailed = true }
                         }
                         .id(openWorkout.id)
                         Section {
                             Button("Continue workout") { presentedWorkout = openWorkout }
+                        }
+                        if openWorkout.timer == nil, let set = openWorkout.nextSet {
+                            Section {
+                                NavigationLink("Add exercise", value: WorkoutEdit.add)
+                                NavigationLink("Replace exercise", value: WorkoutEdit.replace(set.exercise.id))
+                                if openWorkout.pendingExercises.count >= 2
+                                    || openWorkout.pendingExercises.contains(where: { $0.supersetID != nil })
+                                {
+                                    NavigationLink("Supersets", value: WorkoutEdit.supersets)
+                                }
+                            }
+                        }
+                        Section {
                             Button("Finish workout") { confirmsFinish = true }
                             Button("Discard workout", role: .destructive) { discardID = openWorkout.id }
                         }
@@ -106,6 +111,14 @@ private struct ActiveRoutineView: View {
                         message: "Your training days will appear here when a routine is active.")
                 }
             }
+            .navigationDestination(for: WorkoutEdit.self) { edit in
+                if let openWorkout {
+                    WorkoutEditDestination(edit: edit, workout: openWorkout) { action in
+                        try apply(action, to: openWorkout.id)
+                    }
+                    .id(openWorkout.id)
+                }
+            }
             .navigationTitle("Train")
             .navigationBarTitleDisplayMode(.inline)
             .modifier(DiscardWorkoutConfirmation(sessionID: $discardID, didDiscard: reload))
@@ -120,7 +133,7 @@ private struct ActiveRoutineView: View {
             .alert("Could not update workout", isPresented: $updateFailed) { Button("OK") {} }
             .alert("Could not finish workout", isPresented: $finishFailed) { Button("OK") {} }
             .sheet(item: $presentedWorkout, onDismiss: closeWorkoutScreen) { workout in
-                WorkoutSessionView(workout: workout)
+                WorkoutSessionView(workout: workout, declinedProgressionFor: $declinedProgressionFor)
                     .onAppear { SessionActivityController.shared.refresh(startFor: workout.id) }
             }
             .alert(
@@ -144,6 +157,13 @@ private struct ActiveRoutineView: View {
         reload()
     }
 
+    private func apply(_ action: SessionCommand.Action, to sessionID: UUID) throws {
+        defer { reload() }
+        _ = try TrainingStorage.openStore().apply(
+            SessionCommand(sessionID: sessionID, action: action), clock: SystemWorkoutClock())
+        SessionActivityController.shared.refresh()
+    }
+
     private func finishOpenWorkout() {
         guard let openWorkout else { return }
         do {
@@ -160,6 +180,9 @@ private struct ActiveRoutineView: View {
         do {
             let store = try TrainingStorage.openStore()
             let workout = try store.openWorkout()
+            if openWorkout?.id != workout?.id || declinedProgressionFor != workout?.nextSet?.exercise.id {
+                declinedProgressionFor = nil
+            }
             openWorkout = workout
             if scenePhase == .active { audio.schedule(workout?.timingCues ?? []) }
             let needsRoutine = workout == nil && presentedWorkout == nil
@@ -213,12 +236,93 @@ private struct EmptySectionContent: View {
     }
 }
 
-struct SessionExerciseRows: View {
+private enum WorkoutEdit: Hashable {
+    case add
+    case replace(UUID)
+    case supersets
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .add: "Add exercise"
+        case .replace: "Replace exercise"
+        case .supersets: "Supersets"
+        }
+    }
+}
+
+private struct WorkoutEditDestination: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    let edit: WorkoutEdit
+    let workout: OpenWorkout
+    let apply: (SessionCommand.Action) throws -> Void
+    @State private var plan: RoutinePlan?
+    @State private var usual = false
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let plan {
+                switch edit {
+                case .add: catalog(plan, replacing: nil)
+                case .replace(let id): catalog(plan, replacing: id)
+                case .supersets:
+                    SupersetEditor(
+                        day: workout.prescription.day, available: workout.pendingExercises,
+                        defaultSets: plan.defaultSets, roundRest: workout.prescription.restBetweenSets,
+                        finalRest: workout.prescription.restBetweenExercises, isWorkout: true,
+                        usualDay: plan.days.first { $0.id == workout.prescription.day.id }
+                    ) { edit, usual in
+                        try apply(.editSuperset(edit, saveAsUsual: usual))
+                        dismiss()
+                    }
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle(edit.title)
+        .task {
+            do {
+                plan = try TrainingStorage.openStore().routine(id: workout.prescription.routineID)?.plan
+                failed = plan == nil
+            } catch { failed = true }
+        }
+        .alert("Could not update workout", isPresented: $failed) {
+            Button("OK") { if plan == nil { dismiss() } }
+        }
+    }
+
+    private func catalog(_ plan: RoutinePlan, replacing: UUID?) -> some View {
+        List {
+            Toggle("Save as usual", isOn: $usual)
+            let day = RoutineDay(name: "", exercises: plan.days.flatMap(\.exercises))
+            ForEach(ExerciseGroupSection.sections(for: day)) { group in
+                Section {
+                    ForEach(group.exercises) { exercise in
+                        Button {
+                            do {
+                                try apply(
+                                    .insertExercise(sourceID: exercise.id, replacing: replacing, saveAsUsual: usual))
+                                dismiss()
+                            } catch { failed = true }
+                        } label: {
+                            Text(verbatim: exercise.name)
+                        }
+                    }
+                } header: {
+                    if let heading = group.heading(locale: locale) { Text(verbatim: heading) }
+                }
+            }
+        }
+    }
+}
+
+private struct SessionExerciseRows: View {
     @Environment(\.editMode) private var editMode
     @Environment(\.locale) private var locale
     @State private var hidesCompleted = false
     let workout: OpenWorkout
-    var header: String? = nil
     let apply: (SessionCommand.Action) -> Void
 
     var body: some View {
@@ -234,7 +338,7 @@ struct SessionExerciseRows: View {
         Section {
             Toggle("Hide completed", isOn: $hidesCompleted)
         } header: {
-            if let header { Text(verbatim: header) }
+            Text(verbatim: workout.prescription.day.name)
         }
         if editMode?.wrappedValue.isEditing == true {
             ForEach(sections) { section in
