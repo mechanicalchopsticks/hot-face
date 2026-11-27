@@ -412,6 +412,8 @@ struct SessionCommandTests {
         #expect(throws: SessionCommandError.invalidTimerTransition) { try control(.pause, revision: 1, at: 11) }
         try control(.cancel, revision: revision + 1, at: 11)
         _ = try f.store.apply(f.command(.skipAndAdvance(exerciseID: f.exercise.id)), clock: FixedClock(12))
+        #expect(try f.workout(at: 12).nextSet == nil)
+        _ = try f.store.apply(f.command(.finish), clock: FixedClock(13))
         #expect(try f.store.workoutSummary(id: f.sessionID).exercises[0].sets.isEmpty)
     }
 
@@ -445,6 +447,7 @@ struct SessionCommandTests {
             SessionPrescription.self, from: fixture("before-timer-cancellation-session"))
         #expect(
             activity.timerStartRevision == nil && session.timerStartRevision == nil && session.summaryPending == nil)
+        #expect(session.timedExerciseID == nil)
         #expect(session.restSelection == nil && session.acknowledgedRestID == nil)
         #expect(activity.frame(at: FixedClock(6).now)?.timer?.revision == 2)
         #expect(activity.frame(at: FixedClock(10).now) == nil)
@@ -483,10 +486,39 @@ struct SessionCommandTests {
         #expect(deadline > clock.now)
 
         _ = try f.store.apply(f.command(.skipAndAdvance(exerciseID: f.exercise.id)), clock: clock)
-        let open = try f.store.openWorkout(clock: clock)
-        #expect(open == nil)
-        queue.update(open?.timingCues ?? [], at: clock.now)
+        let open = try #require(try f.store.openWorkout(clock: clock))
+        #expect(open.nextSet == nil && open.skippedExerciseIDs == [f.exercise.id])
+        queue.update(open.timingCues, at: clock.now)
         #expect(queue.takeDue(at: deadline) == nil)
+        try f.applyAndRetry(f.command(.restoreExercise(exerciseID: f.exercise.id)), at: 31)
+        #expect(try f.workout(at: 32).nextSet?.number == 2)
+        #expect(try f.store.pendingWorkoutSummary() == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func restoreAfterMovingOnKeepsTheOtherExerciseProgress(restoreWhileTiming: Bool) throws {
+        let hold = ExercisePrescription(name: "Hold", sets: 1, segments: [.seconds(10)])
+        let f = try Fixture(following: [hold])
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        try f.beginRest()
+        _ = try f.store.apply(f.command(.skipAndAdvance(exerciseID: f.exercise.id)), clock: FixedClock(2))
+        _ = try f.store.apply(
+            f.command(.controlTimer(exerciseID: hold.id, number: 1, expectedRevision: 0, action: .start)),
+            clock: FixedClock(300))
+        if restoreWhileTiming {
+            let before = try f.workout(at: 301)
+            _ = try f.store.apply(f.command(.restoreExercise(exerciseID: f.exercise.id)), clock: FixedClock(302))
+            let active = try f.workout(at: 303)
+            #expect(active.timer == before.timer && active.nextSet?.exercise.id == hold.id)
+            #expect(active.followingSet?.exercise.id == f.exercise.id)
+        } else {
+            let open = try f.workout(at: 320)
+            #expect(open.nextSet == nil && open.skippedExerciseIDs == [f.exercise.id])
+            _ = try f.store.apply(f.command(.restoreExercise(exerciseID: f.exercise.id)), clock: FixedClock(321))
+        }
+        let restored = try f.workout(at: 322)
+        #expect(restored.nextSet?.exercise.id == f.exercise.id && restored.nextSet?.number == 2)
+        #expect(restored.timer == nil && restored.followingSet == nil)
     }
 
     @Test func mixedPrescriptionWaitsForManualCompletion() throws {

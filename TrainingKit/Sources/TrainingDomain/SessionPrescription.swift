@@ -76,6 +76,7 @@ public struct SessionPrescription: Codable, Equatable, Sendable {
     public var restSelection: RestSelection?
     public var restPrescription: RestPrescription?
     public var timer: WorkoutTimeline?
+    public var timedExerciseID: UUID?
     /// Seed for new timers after a cancelled start, including when the exercise is postponed.
     public var timerStartRevision: Int?
     public var summaryPending: Bool?
