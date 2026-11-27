@@ -58,6 +58,7 @@ struct WorkoutReadyCards: View {
             }
         }
         .font(.subheadline)
+        .labelStyle(ExerciseEditorLabelStyle())
         .padding(18)
         .background(cardColor, in: .rect(cornerRadius: 18))
     }
@@ -75,7 +76,7 @@ struct WorkoutReadyCards: View {
 
     @ViewBuilder
     private var metrics: some View {
-        metric("Load") {
+        metric(Label("Load", systemImage: "scalemass")) {
             if let load = exercise.load.value {
                 Text(verbatim: TrainingDisplayFormat.load(load, locale: locale))
             } else {
@@ -103,18 +104,18 @@ struct WorkoutReadyCards: View {
             }
     }
 
-    private var prescriptionLabel: LocalizedStringKey {
-        if exercise.timedHolds != nil { return "Duration" }
-        if prescriptionIsMixed { return "Prescription" }
-        return "Repetitions"
+    private var prescriptionLabel: Label<Text, Image> {
+        if exercise.timedHolds != nil { return Label("Duration", systemImage: "timer") }
+        if prescriptionIsMixed { return Label("Prescription", systemImage: "list.number") }
+        return Label("Repetitions", systemImage: "repeat")
     }
 
     private func metric(
-        _ label: LocalizedStringKey, @ViewBuilder value: () -> some View,
+        _ label: Label<Text, Image>, @ViewBuilder value: () -> some View,
         @ViewBuilder note: () -> some View = { EmptyView() }
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            label.labelStyle(ExerciseEditorLabelStyle()).font(.subheadline).foregroundStyle(.secondary)
             value()
                 .font(.system(size: valueSize, weight: .bold, design: .rounded))
                 .monospacedDigit()
@@ -125,7 +126,13 @@ struct WorkoutReadyCards: View {
     }
 
     @ViewBuilder private var details: some View {
-        if let variant = exercise.variant { LabeledContent("Variant", value: variant) }
+        if let variant = exercise.variant {
+            LabeledContent {
+                Text(verbatim: variant)
+            } label: {
+                Label("Variant", systemImage: "slider.horizontal.3")
+            }
+        }
         WorkoutEquipmentDetails(exercise: exercise, equipment: equipment, gymID: gymID)
     }
 }
@@ -138,6 +145,7 @@ struct WorkoutReadyCards: View {
             prescription.load = .confirmed(
                 ExerciseLoad(amount: 40, unit: .kg, representation: .includingEquipment, implementCount: 1))
             prescription.station = "Rack 2"
+            prescription.instructions = "Acercá la barra al cuerpo."
             return prescription
         }()
         ScrollView {
