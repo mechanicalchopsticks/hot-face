@@ -3,6 +3,18 @@ import TrainingDomain
 import TrainingInterface
 import TrainingRepositories
 
+struct ExerciseEditorLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 10) {
+            configuration.icon.font(.body.weight(.semibold)).foregroundStyle(.tint)
+                .frame(width: 32, height: 32)
+                .background(.tint.opacity(0.10), in: .rect(cornerRadius: 9))
+                .accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}
+
 struct ExerciseEditor: View {
     @Binding var day: RoutineDay
     @Binding var exercise: ExercisePrescription

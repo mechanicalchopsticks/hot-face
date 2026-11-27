@@ -21,6 +21,7 @@
 		FAB000000000000000000022 /* PrescriptionChangesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000021 /* PrescriptionChangesView.swift */; };
 		FAB000000000000000000012 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000011 /* HistoryView.swift */; };
 		00000000000000000000009D /* WorkoutSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000009C /* WorkoutSessionView.swift */; };
+		A1000000000000000000009D /* WorkoutAdjustmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000009C /* WorkoutAdjustmentView.swift */; };
 		10000000000000000000009D /* WorkoutRestPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000009C /* WorkoutRestPreview.swift */; };
 		30000000000000000000009D /* WorkoutActiveHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000009C /* WorkoutActiveHold.swift */; };
 		40000000000000000000009D /* WorkoutReadyCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40000000000000000000009C /* WorkoutReadyCards.swift */; };
@@ -103,6 +104,7 @@
 		FAB000000000000000000021 /* PrescriptionChangesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrescriptionChangesView.swift; sourceTree = "<group>"; };
 		FAB000000000000000000011 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		00000000000000000000009C /* WorkoutSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionView.swift; sourceTree = "<group>"; };
+		A1000000000000000000009C /* WorkoutAdjustmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAdjustmentView.swift; sourceTree = "<group>"; };
 		10000000000000000000009C /* WorkoutRestPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutRestPreview.swift; sourceTree = "<group>"; };
 		30000000000000000000009C /* WorkoutActiveHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutActiveHold.swift; sourceTree = "<group>"; };
 		40000000000000000000009C /* WorkoutReadyCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReadyCards.swift; sourceTree = "<group>"; };
@@ -166,6 +168,7 @@
 				FAB000000000000000000021 /* PrescriptionChangesView.swift */,
 				FAB000000000000000000011 /* HistoryView.swift */,
 				00000000000000000000009C /* WorkoutSessionView.swift */,
+				A1000000000000000000009C /* WorkoutAdjustmentView.swift */,
 				10000000000000000000009C /* WorkoutRestPreview.swift */,
 				30000000000000000000009C /* WorkoutActiveHold.swift */,
 				40000000000000000000009C /* WorkoutReadyCards.swift */,
@@ -328,6 +331,7 @@
 				FAB000000000000000000022 /* PrescriptionChangesView.swift in Sources */,
 				FAB000000000000000000012 /* HistoryView.swift in Sources */,
 				00000000000000000000009D /* WorkoutSessionView.swift in Sources */,
+				A1000000000000000000009D /* WorkoutAdjustmentView.swift in Sources */,
 				10000000000000000000009D /* WorkoutRestPreview.swift in Sources */,
 				30000000000000000000009D /* WorkoutActiveHold.swift in Sources */,
 				40000000000000000000009D /* WorkoutReadyCards.swift in Sources */,
