@@ -19,17 +19,6 @@ struct WorkoutAdjustmentView: View {
         NavigationStack {
             Form {
                 Section {
-                    VStack(alignment: .leading, spacing: 5) {
-                        if let group = exercise.group {
-                            Text(verbatim: group).font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
-                        }
-                        Text(verbatim: exercise.name).font(.largeTitle.bold())
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-
-                Section {
                     if exercise.segments.count == 1, case .repetitions(let reps) = exercise.segments[0] {
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
@@ -60,6 +49,16 @@ struct WorkoutAdjustmentView: View {
                             }
                         }
                     }
+                } header: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        if let group = exercise.group {
+                            Text(verbatim: group).font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
+                        }
+                        Text(verbatim: exercise.name).font(.largeTitle.bold())
+                    }
+                    .textCase(nil)
+                    .foregroundStyle(.primary)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 10, trailing: 0))
                 }
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 .listRowSeparator(.hidden)
