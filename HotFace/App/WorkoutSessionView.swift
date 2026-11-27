@@ -37,10 +37,21 @@ struct WorkoutSessionView: View {
     private func training(at date: Date) -> some View {
         let rest = workout.activeRest(at: date)
         let next = workout.nextSet
+        let activeTimer = workout.timer.flatMap { $0.phase(at: date) == .exercise ? $0 : nil }
         let startingID = rest == nil && workout.timer == nil && next?.number == 1 ? next?.exercise.id : nil
         return NavigationStack {
             ZStack {
-                if let rest, let set = workout.nextSet {
+                if let timer = activeTimer, let set = next {
+                    WorkoutActiveHold(
+                        exercise: set.exercise, setCount: set.count, equipment: set.equipment,
+                        gymID: workout.prescription.gymID, timer: timer, date: date,
+                        perform: { control($0, set: set, revision: timer.revision) }
+                    ) {
+                        supersetContent(rest: nil)
+                        sessionNotices
+                            .tint(.primary)
+                    }
+                } else if let rest, let set = next {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             WorkoutRestCards(
@@ -152,7 +163,9 @@ struct WorkoutSessionView: View {
                     try apply(.correctSet(id: record.id, performance: performance))
                 }
             }
-            .safeAreaInset(edge: .bottom) { primaryAction(rest: rest, at: date) }
+            .safeAreaInset(edge: .bottom, spacing: activeTimer == nil ? nil : 0) {
+                if activeTimer == nil || next == nil { primaryAction(rest: rest, at: date) }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .workoutControlPerformed)) { _ in refresh() }
             .onChange(of: scenePhase, initial: true) {
                 if scenePhase == .active {
@@ -222,6 +235,20 @@ struct WorkoutSessionView: View {
             }
         }
         if rest != nil { Divider() }
+        supersetContent(rest: rest)
+        if let timer = workout.timer {
+            if set.exercise.perSide { Text("Side \(timer.sideNumber) of 2") }
+            if set.exercise.segments.count > 1 {
+                Text("Hold \(timer.holdNumber) of \(set.exercise.segments.count)")
+            }
+            WorkoutPhaseView(workout: timer, at: date)
+        }
+        WorkoutSetPrescription(
+            exercise: set.exercise, equipment: set.equipment, gymID: workout.prescription.gymID)
+    }
+
+    @ViewBuilder
+    private func supersetContent(rest: OpenWorkout.Rest?) -> some View {
         if let round = workout.nextSupersetRound {
             Text("Superset · Round \(round.number) of \(round.count)")
             ForEach(workout.roundMembers) { member in
@@ -245,15 +272,6 @@ struct WorkoutSessionView: View {
                     .accessibilityElement(children: .combine)
             }
         }
-        if let timer = workout.timer {
-            if set.exercise.perSide { Text("Side \(timer.sideNumber) of 2") }
-            if set.exercise.segments.count > 1 {
-                Text("Hold \(timer.holdNumber) of \(set.exercise.segments.count)")
-            }
-            WorkoutPhaseView(workout: timer, at: date)
-        }
-        WorkoutSetPrescription(
-            exercise: set.exercise, equipment: set.equipment, gymID: workout.prescription.gymID)
     }
 
     private func loadProgression(for exerciseID: UUID?) {
