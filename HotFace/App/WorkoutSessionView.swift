@@ -560,6 +560,7 @@ struct WorkoutSetPrescription: View {
             }
         }
         WorkoutEquipmentDetails(exercise: exercise, equipment: equipment, gymID: gymID)
+            .labelStyle(.titleOnly)
     }
 
 }
@@ -578,7 +579,7 @@ struct WorkoutEquipmentDetails: View {
     let gymID: UUID
 
     var body: some View {
-        LabeledContent("Equipment") {
+        LabeledContent {
             if let equipment {
                 if equipment.isGeneric(in: gymID) {
                     Text(equipment.kind.title)
@@ -588,15 +589,29 @@ struct WorkoutEquipmentDetails: View {
             } else {
                 Text("None")
             }
+        } label: {
+            Label("Equipment", systemImage: "dumbbell")
         }
         if let station = exercise.station ?? equipment?.station {
-            LabeledContent("Station", value: station)
+            LabeledContent {
+                Text(verbatim: station)
+            } label: {
+                Label("Station", systemImage: "mappin")
+            }
         }
         if let color = exercise.bandColor {
-            LabeledContent("Band color") { BandColorLabel(color: color) }
+            LabeledContent {
+                BandColorLabel(color: color)
+            } label: {
+                Label("Band color", systemImage: "swatchpalette")
+            }
         }
         if let instructions = exercise.instructions {
-            LabeledContent("Instructions", value: instructions)
+            LabeledContent {
+                Text(verbatim: instructions)
+            } label: {
+                Label("Instructions", systemImage: "text.alignleft")
+            }
         }
     }
 }
