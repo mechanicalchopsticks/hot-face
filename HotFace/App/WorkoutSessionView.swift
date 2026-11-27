@@ -18,11 +18,9 @@ struct WorkoutSessionView: View {
 
     @State private var adjusting: ExercisePrescription?
 
-    @State private var choosingExercise = false
-
     @State private var summary: WorkoutSummary?
     @State private var progression: (id: UUID, exerciseID: UUID, advice: ProgressionAdvice, loads: [ExerciseLoad])?
-    @State private var declinedProgressionFor: UUID?
+    @Binding var declinedProgressionFor: UUID?
 
     var body: some View {
         if let summary {
@@ -140,8 +138,6 @@ struct WorkoutSessionView: View {
                 if workout.nextSet != nil {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
-                            Button("Exercises") { choosingExercise = true }
-                                .disabled(workout.timer != nil)
                             if let next = workout.nextSet {
                                 Button("Adjust exercise") { adjusting = next.exercise }
                                     .disabled(workout.timer != nil)
@@ -156,9 +152,6 @@ struct WorkoutSessionView: View {
                         }
                     }
                 }
-            }
-            .sheet(isPresented: $choosingExercise, onDismiss: { loadProgression(for: workout.nextSet?.exercise.id) }) {
-                WorkoutExerciseList(workout: workout) { action in try apply(action) }
             }
             .sheet(item: $adjusting) { exercise in
                 WorkoutAdjustmentView(exercise: exercise, workout: workout) { action in
@@ -182,7 +175,7 @@ struct WorkoutSessionView: View {
                 }
             }
             .task(id: startingID) {
-                declinedProgressionFor = nil
+                if declinedProgressionFor != startingID { declinedProgressionFor = nil }
                 loadProgression(for: startingID)
             }
             .task(id: workout.timer?.exerciseEnd) {
@@ -793,81 +786,6 @@ private struct WorkoutAdjustmentView: View {
             }
             .alert("Could not update workout", isPresented: $failed) { Button("OK") {} }
         }
-    }
-}
-
-private struct WorkoutExerciseList: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
-    let workout: OpenWorkout
-    let apply: (SessionCommand.Action) throws -> Void
-    @State private var plan: RoutinePlan?
-    @State private var usual = false
-    @State private var failed = false
-
-    var body: some View {
-        NavigationStack {
-            List {
-                SessionExerciseRows(workout: workout, apply: run)
-                NavigationLink("Add exercise") { catalog(replacing: nil) }
-                if workout.pendingExercises.filter({ $0.supersetID == nil }).count >= 2
-                    || workout.pendingExercises.contains(where: { $0.supersetID != nil })
-                {
-                    NavigationLink("Supersets") {
-                        SupersetEditor(
-                            day: workout.prescription.day, available: workout.pendingExercises,
-                            defaultSets: plan?.defaultSets ?? 1, roundRest: workout.prescription.restBetweenSets,
-                            finalRest: workout.prescription.restBetweenExercises, isWorkout: true,
-                            usualDay: plan?.days.first { $0.id == workout.prescription.day.id }
-                        ) { edit, usual in
-                            try apply(.editSuperset(edit, saveAsUsual: usual))
-                            dismiss()
-                        }
-                    }
-                }
-                if let next = workout.nextSet {
-                    NavigationLink("Replace exercise") { catalog(replacing: next.exercise.id) }
-                }
-            }
-            .navigationTitle("Exercises")
-            .toolbar { Button("Close") { dismiss() } }
-            .task {
-                do { plan = try TrainingStorage.openStore().routine(id: workout.prescription.routineID)?.plan } catch {
-                    failed = true
-                }
-            }
-            .alert("Could not update workout", isPresented: $failed) { Button("OK") {} }
-        }
-    }
-
-    private func sections(_ exercises: [ExercisePrescription]) -> [ExerciseGroupSection] {
-        ExerciseGroupSection.sections(for: RoutineDay(name: "", exercises: exercises))
-    }
-
-    private func catalog(replacing: UUID?) -> some View {
-        List {
-            Toggle("Save as usual", isOn: $usual)
-            ForEach(sections(plan?.days.flatMap(\.exercises) ?? [])) { group in
-                Section {
-                    ForEach(group.exercises) { exercise in
-                        Button {
-                            run(.insertExercise(sourceID: exercise.id, replacing: replacing, saveAsUsual: usual))
-                        } label: {
-                            Text(verbatim: exercise.name)
-                        }
-                    }
-                } header: {
-                    if let heading = group.heading(locale: locale) { Text(verbatim: heading) }
-                }
-            }
-        }
-    }
-
-    private func run(_ action: SessionCommand.Action) {
-        do {
-            try apply(action)
-            dismiss()
-        } catch { failed = true }
     }
 }
 
