@@ -71,23 +71,17 @@ struct WorkoutSessionView: View {
                         .padding(.vertical, 8)
                     }
                     .background(Color(uiColor: .systemGroupedBackground))
-                } else {
-                    List {
-                        sessionNotices
-                        if let set = workout.nextSet {
-                            Section {
-                                setContent(set, rest: nil, at: date)
-                            } header: {
-                                if workout.timer == nil {
-                                    if workout.rest == nil, workout.transition == .nextSupersetMember {
-                                        Text("Next superset member")
-                                    } else {
-                                        Text("Ready")
-                                    }
-                                }
-                            }
+                } else if let set = next, workout.timer == nil {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            WorkoutReadyCards(
+                                exercise: set.exercise, equipment: set.equipment, gymID: workout.prescription.gymID,
+                                number: set.number, count: set.count,
+                                nextSupersetMember: workout.rest == nil && workout.transition == .nextSupersetMember)
+                            supersetContent(rest: nil)
                             if let progression, progression.exerciseID == startingID {
-                                Section("Progression suggestion") {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Text("Progression suggestion").font(.headline)
                                     switch progression.advice {
                                     case .adjustManually:
                                         Text("Review this exercise manually at your current effort balance.")
@@ -116,7 +110,21 @@ struct WorkoutSessionView: View {
                                         self.progression = nil
                                     }
                                 }
+                                .padding(18)
+                                .background(
+                                    Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 18))
                             }
+                            sessionNotices
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                    }
+                    .background(Color(uiColor: .systemGroupedBackground))
+                } else {
+                    List {
+                        sessionNotices
+                        if let set = next {
+                            Section { setContent(set, rest: nil, at: date) }
                         } else {
                             Label("All sets completed", systemImage: "checkmark.circle")
                         }
@@ -539,7 +547,9 @@ struct WorkoutSetPrescription: View {
         }
         LabeledContent("Prescription") {
             VStack(alignment: .trailing) {
-                Text(verbatim: exercise.segments.map(segmentLabel).joined(separator: " + "))
+                Text(
+                    verbatim: exercise.segments.map { workoutSegmentLabel($0, locale: locale) }.joined(separator: " + ")
+                )
                 if exercise.perSide { Text("Per side").font(.caption) }
             }
             .multilineTextAlignment(.trailing)
@@ -555,9 +565,25 @@ struct WorkoutSetPrescription: View {
                 Text("Undefined")
             }
         }
-        if let station = exercise.station ?? equipment?.station {
-            LabeledContent("Station", value: station)
-        }
+        WorkoutEquipmentDetails(exercise: exercise, equipment: equipment, gymID: gymID)
+    }
+
+}
+
+func workoutSegmentLabel(_ segment: ExerciseSegment, locale: Locale) -> String {
+    switch segment {
+    case .repetitions(let count): String(localized: "\(count) reps", locale: locale)
+    case .seconds(let count): TrainingDisplayFormat.duration(seconds: count, locale: locale)
+    case .toFailure: String(localized: TrainingDisplayFormat.toFailure(locale: locale))
+    }
+}
+
+struct WorkoutEquipmentDetails: View {
+    let exercise: ExercisePrescription
+    let equipment: EquipmentDescription?
+    let gymID: UUID
+
+    var body: some View {
         LabeledContent("Equipment") {
             if let equipment {
                 if equipment.isGeneric(in: gymID) {
@@ -569,19 +595,14 @@ struct WorkoutSetPrescription: View {
                 Text("None")
             }
         }
+        if let station = exercise.station ?? equipment?.station {
+            LabeledContent("Station", value: station)
+        }
         if let color = exercise.bandColor {
             LabeledContent("Band color") { BandColorLabel(color: color) }
         }
         if let instructions = exercise.instructions {
             LabeledContent("Instructions", value: instructions)
-        }
-    }
-
-    private func segmentLabel(_ segment: ExerciseSegment) -> String {
-        switch segment {
-        case .repetitions(let count): String(localized: "\(count) reps", locale: locale)
-        case .seconds(let count): TrainingDisplayFormat.duration(seconds: count, locale: locale)
-        case .toFailure: String(localized: TrainingDisplayFormat.toFailure(locale: locale))
         }
     }
 }

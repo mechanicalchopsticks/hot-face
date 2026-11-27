@@ -3371,6 +3371,16 @@
         }
       }
     },
+    "Set ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serie lista"
+          }
+        }
+      }
+    },
     "Set as active gym" : {
       "extractionState" : "stale",
       "localizations" : {
