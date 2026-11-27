@@ -72,6 +72,7 @@ final class BandColorUITests: XCTestCase {
         }
         tap(button("Complete set"))
         tap(button("Close"))
+        tap(button("More"))
         tap(button("Finish workout"))
         tap(button("Finish workout"))
         tap(button("Done"))
