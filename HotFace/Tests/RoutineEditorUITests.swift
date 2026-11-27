@@ -735,7 +735,7 @@ final class RoutineEditorUITests: XCTestCase {
         verifyActiveHealthSession(in: app, spanish: false)
         press("Start set")
         XCTAssertTrue(app.staticTexts["Get ready"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.staticTexts["Exercise"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Hold 1 of 1"].waitForExistence(timeout: 5))
         press("Pause")
         XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 2))
         app.terminate()
@@ -745,7 +745,12 @@ final class RoutineEditorUITests: XCTestCase {
 
         press("Reanudar")
         XCTAssertTrue(app.staticTexts["Prepárate"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.staticTexts["Ejercicio"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sostenimiento 1 de 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["activeHoldCountdown"].exists)
+        let activeHold = XCTAttachment(screenshot: app.screenshot())
+        activeHold.name = "Active hold"
+        activeHold.lifetime = .keepAlways
+        add(activeHold)
         press("Terminar serie antes de tiempo")
         XCTAssertTrue(app.staticTexts["Serie 1 completada"].waitForExistence(timeout: 5))
         press("Terminar descanso")
