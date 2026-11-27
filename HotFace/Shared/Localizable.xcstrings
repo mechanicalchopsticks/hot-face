@@ -562,6 +562,26 @@
     "%@ per side" : {
       "localizations" : {"es" : {"stringUnit" : {"state" : "translated", "value" : "%@ por lado"}}}
     },
+    "%lld of %lld exercises completed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld ejercicios completados"
+          }
+        }
+      }
+    },
+    "%lld of 1 exercise completed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de 1 ejercicio completado"
+          }
+        }
+      }
+    },
     "%lld reps" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2545,6 +2565,16 @@
       }
     },
     "Next superset member" : {"localizations" : {"es" : {"stringUnit" : {"state" : "translated", "value" : "Siguiente ejercicio de la superserie"}}}},
+    "Next" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
+          }
+        }
+      }
+    },
     "Next exercise" : {
       "extractionState" : "stale",
       "localizations" : {

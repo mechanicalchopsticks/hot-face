@@ -37,6 +37,7 @@ private struct ActiveRoutineView: View {
     @State private var cycle: RoutineCycle?
     @State private var openWorkout: OpenWorkout?
     @State private var presentedWorkout: OpenWorkout?
+    @State private var workoutEdit: WorkoutEdit?
     @State private var declinedProgressionFor: UUID?
     @State private var updateFailed = false
     @State private var discardID: UUID?
@@ -61,27 +62,33 @@ private struct ActiveRoutineView: View {
                         SessionExerciseRows(workout: openWorkout) { action in
                             do { try apply(action, to: openWorkout.id) } catch { updateFailed = true }
                         }
-                        .id(openWorkout.id)
-                        Section {
-                            Button("Continue workout") { presentedWorkout = openWorkout }
+                    }
+                    .id(openWorkout.id)
+                    .listStyle(.insetGrouped)
+                    .listSectionSpacing(12)
+                    .contentMargins(.top, 6, for: .scrollContent)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        Button {
+                            presentedWorkout = openWorkout
+                        } label: {
+                            Label("Continue workout", systemImage: "play.fill")
+                                .font(.headline).frame(maxWidth: .infinity, minHeight: 31)
                         }
-                        if openWorkout.timer == nil, let set = openWorkout.nextSet {
-                            Section {
-                                NavigationLink("Add exercise", value: WorkoutEdit.add)
-                                NavigationLink("Replace exercise", value: WorkoutEdit.replace(set.exercise.id))
-                                if openWorkout.pendingExercises.count >= 2
-                                    || openWorkout.pendingExercises.contains(where: { $0.supersetID != nil })
-                                {
-                                    NavigationLink("Supersets", value: WorkoutEdit.supersets)
-                                }
-                            }
+                        .buttonStyle(.borderedProminent)
+                        .tint(workoutListBlue)
+                        .controlSize(.large)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(.bar)
+                    }
+                    .toolbar {
+                        if openWorkout.timer == nil {
+                            ToolbarItem(placement: .topBarLeading) { EditButton() }
                         }
-                        Section {
-                            Button("Finish workout") { confirmsFinish = true }
-                            Button("Discard workout", role: .destructive) { discardID = openWorkout.id }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            workoutMenu(openWorkout)
                         }
                     }
-                    .toolbar { if openWorkout.timer == nil { EditButton() } }
                     .task(id: boundary) {
                         guard let boundary else { return }
                         do { try await Task.sleep(for: .seconds(max(0, boundary.timeIntervalSinceNow))) } catch {
@@ -111,7 +118,7 @@ private struct ActiveRoutineView: View {
                         message: "Your training days will appear here when a routine is active.")
                 }
             }
-            .navigationDestination(for: WorkoutEdit.self) { edit in
+            .navigationDestination(item: $workoutEdit) { edit in
                 if let openWorkout {
                     WorkoutEditDestination(edit: edit, workout: openWorkout) { action in
                         try apply(action, to: openWorkout.id)
@@ -149,6 +156,27 @@ private struct ActiveRoutineView: View {
         .onAppear(perform: reload)
         .onChange(of: scenePhase) { if scenePhase == .active { reload() } }
         .onReceive(NotificationCenter.default.publisher(for: .workoutControlPerformed)) { _ in reload() }
+    }
+
+    private func workoutMenu(_ workout: OpenWorkout) -> some View {
+        Menu {
+            if workout.timer == nil, let set = workout.nextSet {
+                Button("Add exercise", systemImage: "plus") { workoutEdit = .add }
+                Button("Replace exercise", systemImage: "arrow.triangle.2.circlepath") {
+                    workoutEdit = .replace(set.exercise.id)
+                }
+                if workout.pendingExercises.count >= 2
+                    || workout.pendingExercises.contains(where: { $0.supersetID != nil })
+                {
+                    Button("Supersets", systemImage: "link") { workoutEdit = .supersets }
+                }
+                Divider()
+            }
+            Button("Finish workout", systemImage: "flag.checkered") { confirmsFinish = true }
+            Button("Discard workout", systemImage: "trash", role: .destructive) { discardID = workout.id }
+        } label: {
+            Label("More", systemImage: "ellipsis")
+        }
     }
 
     private func closeWorkoutScreen() {
@@ -318,104 +346,201 @@ private struct WorkoutEditDestination: View {
     }
 }
 
+private let workoutListBlue = Color(red: 0.16, green: 0.30, blue: 0.75)
+private let workoutListGreen = Color(red: 0.12, green: 0.44, blue: 0.31)
+
 private struct SessionExerciseRows: View {
     @Environment(\.editMode) private var editMode
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var hidesCompleted = false
     let workout: OpenWorkout
     let apply: (SessionCommand.Action) -> Void
 
     var body: some View {
         let pending = Set(workout.pendingExercises.map(\.id))
-        let blocks = SessionExerciseBlock.blocks(in: workout.prescription.day)
-        let visible = blocks.filter { block in
-            !hidesCompleted
-                || block.exercises.contains { pending.contains($0.id) || workout.skippedExerciseIDs.contains($0.id) }
-        }
+        let day = workout.prescription.day
+        let completed = Set(day.exercises.map(\.id)).subtracting(pending).subtracting(workout.skippedExerciseIDs)
+        let blocks = SessionExerciseBlock.blocks(in: day)
+        let visible = blocks.filter { !hidesCompleted || $0.exercises.contains { !completed.contains($0.id) } }
         let byAnchor = Dictionary(uniqueKeysWithValues: visible.map { ($0.id, $0) })
         let sections = ExerciseGroupSection.sections(
             for: RoutineDay(name: "", exercises: visible.map { $0.exercises[0] }))
         Section {
-            Toggle("Hide completed", isOn: $hidesCompleted)
-        } header: {
-            Text(verbatim: workout.prescription.day.name)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: day.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 8) {
+                    if day.exercises.count <= 8 {
+                        HStack(spacing: 3) {
+                            ForEach(day.exercises.indices, id: \.self) { index in
+                                Capsule().fill(
+                                    index < completed.count ? workoutListGreen : Color.secondary.opacity(0.22)
+                                )
+                                .frame(width: 11, height: 4)
+                            }
+                        }.accessibilityHidden(true)
+                    } else {
+                        ProgressView(value: Double(completed.count), total: Double(day.exercises.count))
+                            .tint(workoutListGreen).frame(width: 64).accessibilityHidden(true)
+                    }
+                    if day.exercises.count == 1 {
+                        Text("\(completed.count) of 1 exercise completed")
+                    } else {
+                        Text("\(completed.count) of \(day.exercises.count) exercises completed")
+                    }
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+            }
+            .padding(.bottom, 6)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+        Section {
+            Toggle("Hide completed", isOn: $hidesCompleted).font(.subheadline).tint(workoutListBlue)
         }
         if editMode?.wrappedValue.isEditing == true {
             ForEach(sections) { section in
-                let blocks = section.exercises.compactMap { byAnchor[$0.id] }
+                let group = section.exercises.compactMap { byAnchor[$0.id] }
+                let supersetSection = group.count == 1 && group[0].exercises.count > 1
                 Section {
-                    ForEach(blocks) { block in
-                        VStack(alignment: .leading) {
-                            if block.exercises.count > 1 { Text("Superset").font(.caption.bold()) }
-                            ForEach(members(of: block, pending: pending)) { exercise in
-                                memberLabel(exercise, pending: pending)
+                    ForEach(group) { block in
+                        VStack(alignment: .leading, spacing: 6) {
+                            if block.exercises.count > 1 && !supersetSection { supersetLabel }
+                            ForEach(block.exercises) { exercise in
+                                if !hidesCompleted || !completed.contains(exercise.id) {
+                                    memberLabel(exercise, completed: completed.contains(exercise.id))
+                                }
                             }
-                        }
+                        }.listRowInsets(rowInsets)
                     }
                     .onMove { offsets, destination in
-                        let ids = blocks.map(\.id)
+                        let ids = group.map(\.id)
                         var reordered = ids
                         reordered.move(fromOffsets: offsets, toOffset: destination)
                         apply(.reorderBlocks(original: ids, reordered: reordered, moved: offsets.map { ids[$0] }))
                     }
                 } header: {
-                    heading(for: section)
+                    sectionHeading(section, superset: supersetSection)
                 }
             }
         } else {
             ForEach(sections) { section in
-                let blocks = section.exercises.compactMap { byAnchor[$0.id] }
+                let group = section.exercises.compactMap { byAnchor[$0.id] }
+                let supersetSection = group.count == 1 && group[0].exercises.count > 1
                 Section {
-                    ForEach(blocks) { block in
-                        let members = members(of: block, pending: pending)
+                    ForEach(group) { block in
+                        let members = block.exercises.filter { !hidesCompleted || !completed.contains($0.id) }
                         ForEach(members) { exercise in
-                            VStack(alignment: .leading) {
-                                if block.exercises.count > 1 && exercise.id == members.first?.id {
-                                    Text("Superset").font(.caption.bold())
+                            VStack(alignment: .leading, spacing: 3) {
+                                if block.exercises.count > 1 && !supersetSection && exercise.id == members.first?.id {
+                                    supersetLabel
                                 }
-                                memberLabel(exercise, pending: pending)
+                                memberLabel(exercise, completed: completed.contains(exercise.id))
                             }
-                            .swipeActions(allowsFullSwipe: false) {
+                            .listRowInsets(rowInsets)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if pending.contains(exercise.id), workout.timer == nil {
-                                    Button("Skip exercise") { apply(.skipAndAdvance(exerciseID: exercise.id)) }
-                                    Button("Postpone exercise") {
+                                    Button {
+                                        apply(.skipAndAdvance(exerciseID: exercise.id))
+                                    } label: {
+                                        Image(systemName: "forward.end.fill").accessibilityLabel("Skip exercise")
+                                    }.tint(.red)
+                                    Button {
                                         apply(.moveExercise(id: exercise.id, toFront: false))
-                                    }
-                                    Button("Select exercise") {
+                                    } label: {
+                                        Image(systemName: "clock.arrow.circlepath").accessibilityLabel(
+                                            "Postpone exercise")
+                                    }.tint(.orange)
+                                    Button {
                                         apply(.moveExercise(id: exercise.id, toFront: true))
-                                    }
+                                    } label: {
+                                        Image(systemName: "arrow.up.to.line").accessibilityLabel("Select exercise")
+                                    }.tint(workoutListBlue)
                                 }
                             }
                         }
                     }
                 } header: {
-                    heading(for: section)
+                    sectionHeading(section, superset: supersetSection)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func heading(for section: ExerciseGroupSection) -> some View {
-        if let heading = section.heading(locale: locale) { Text(verbatim: heading) }
-    }
-
-    private func members(of block: SessionExerciseBlock, pending: Set<UUID>) -> [ExercisePrescription] {
-        block.exercises.filter {
-            !hidesCompleted || pending.contains($0.id) || workout.skippedExerciseIDs.contains($0.id)
+    private func sectionHeading(_ section: ExerciseGroupSection, superset supersetSection: Bool) -> some View {
+        let heading = section.heading(locale: locale)
+        if heading != nil || supersetSection {
+            HStack(spacing: 5) {
+                if supersetSection { Image(systemName: "link").accessibilityHidden(true) }
+                if let heading { Text(verbatim: heading) }
+                if supersetSection {
+                    if heading != nil { Text(verbatim: "·").accessibilityHidden(true) }
+                    Text("Superset")
+                }
+            }.font(.subheadline.weight(.semibold)).textCase(nil)
         }
     }
 
-    private func memberLabel(_ exercise: ExercisePrescription, pending: Set<UUID>) -> some View {
-        HStack {
-            Text(verbatim: exercise.name)
-            Spacer()
-            if workout.skippedExerciseIDs.contains(exercise.id) {
-                Image(systemName: "forward.end").accessibilityLabel("Skipped")
-            } else if !pending.contains(exercise.id) {
-                Image(systemName: "checkmark").accessibilityLabel("Completed")
+    private let rowInsets = EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16)
+
+    private var supersetLabel: some View {
+        Label("Superset", systemImage: "link").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+    }
+
+    private func memberLabel(_ exercise: ExercisePrescription, completed: Bool) -> some View {
+        let skipped = workout.skippedExerciseIDs.contains(exercise.id)
+        let next = workout.nextSet.flatMap { $0.exercise.id == exercise.id ? $0 : nil }
+        let highlight = colorScheme == .dark ? Color.cyan : workoutListBlue
+        return HStack(alignment: .center, spacing: 12) {
+            Group {
+                if skipped {
+                    Image(systemName: "forward.end.fill").foregroundStyle(.secondary).accessibilityLabel("Skipped")
+                } else if completed {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(colorScheme == .dark ? Color.green : workoutListGreen).accessibilityLabel(
+                            "Completed")
+                } else if next != nil {
+                    Image(systemName: "play.circle.fill").foregroundStyle(highlight).accessibilityHidden(true)
+                } else {
+                    Image(systemName: "circle").foregroundStyle(.secondary.opacity(0.48)).accessibilityHidden(true)
+                }
             }
+            .font(.system(size: 20))
+            let layout =
+                typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                : AnyLayout(HStackLayout(spacing: 4))
+            layout {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: exercise.name).font(.body.weight(next == nil ? .medium : .bold))
+                        .foregroundStyle(completed || skipped ? .secondary : .primary)
+                    Text(verbatim: detail(for: exercise)).font(.subheadline.monospacedDigit()).foregroundStyle(
+                        .secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if let next {
+                    VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                        if workout.timer == nil {
+                            Text("Next").font(.caption.weight(.semibold))
+                        } else {
+                            Text("Current").font(.caption.weight(.semibold))
+                        }
+                        Text("Set \(next.number) of \(next.count)").font(.caption2)
+                    }.foregroundStyle(highlight)
+                }
+            }
+        }.frame(minHeight: 40)
+    }
+
+    private func detail(for exercise: ExercisePrescription) -> String {
+        var parts = [TrainingDisplayFormat.prescription(exercise, sets: exercise.sets ?? 1, locale: locale)]
+        if exercise.perSide { parts.append(String(localized: "Per side", locale: locale)) }
+        if let load = exercise.load.value {
+            let amount = TrainingDisplayFormat.load(load, locale: locale)
+            parts.append(exercise.load.status == .estimated ? "≈ " + amount : amount)
         }
+        return parts.joined(separator: "  ·  ")
     }
 }
 

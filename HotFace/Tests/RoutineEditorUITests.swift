@@ -155,12 +155,18 @@ final class RoutineEditorUITests: XCTestCase {
             if !fromTrain { allowWorkoutAccessIfRequested(app) }
             XCTAssertTrue(app.staticTexts["Set 1 of 4"].waitForExistence(timeout: 5))
             press("Complete set")
-            if fromTrain { press("Close") } else { press("More") }
+            if fromTrain {
+                press("Close")
+                openWorkoutListMenu(in: app)
+            } else {
+                press("More")
+            }
             press("Discard workout")
             XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 6), app.debugDescription)
             tap(app.alerts.buttons["Cancel"])
             if fromTrain {
                 XCTAssertTrue(button("Continue workout", in: app).exists)
+                openWorkoutListMenu(in: app)
             } else {
                 XCTAssertTrue(app.staticTexts["Set 1 completed"].exists)
                 press("More")
@@ -194,16 +200,21 @@ final class RoutineEditorUITests: XCTestCase {
         press("Close")
         let row = app.staticTexts["Row"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["1 of 3 exercises completed"].exists)
+        XCTAssertTrue(app.staticTexts["Next"].exists)
         let continueButton = button("Continue workout", in: app)
         for name in ["Row", "Curl", "Press"] {
             XCTAssertLessThan(app.staticTexts[name].frame.maxY, continueButton.frame.minY)
         }
         let filter = app.switches["Hide completed"]
-        func toggleFilter() { filter.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        func toggleFilter() {
+            XCTAssertTrue(filter.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            filter.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        }
         toggleFilter()
-        XCTAssertFalse(row.exists)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
         toggleFilter()
-        XCTAssertTrue(row.exists)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
         press("Edit")
         let curl = app.cells.containing(.staticText, identifier: "Curl").firstMatch
         XCTAssertEqual(app.staticTexts.matching(identifier: "Upper").count, 1)
@@ -211,17 +222,25 @@ final class RoutineEditorUITests: XCTestCase {
         let editingList = XCTAttachment(screenshot: app.screenshot())
         editingList.name = "Grouped list in edit mode"
         add(editingList)
-        let handle = curl.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5))
+        let handle = curl.buttons["Reorder Curl"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         handle.press(
-            forDuration: 0.6, thenDragTo: firstRow.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.15)))
+            forDuration: 0.15, thenDragTo: firstRow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+            withVelocity: .slow, thenHoldForDuration: 0.7)
         press("Done")
         XCTAssertLessThan(app.staticTexts["Curl"].frame.midY, app.staticTexts["Row"].frame.midY)
-        app.staticTexts["Curl"].swipeLeft()
+        swipeWorkoutRow("Curl", in: app)
+        for title in ["Select exercise", "Postpone exercise", "Skip exercise"] {
+            XCTAssertTrue(button(title, in: app).isHittable)
+        }
+        let swipe = XCTAttachment(screenshot: app.screenshot())
+        swipe.name = "Compact workout list with swipe actions"
+        swipe.lifetime = .keepAlways
+        add(swipe)
         press("Postpone exercise")
         press("Continue workout")
         XCTAssertTrue(app.staticTexts["Press"].waitForExistence(timeout: 5))
         press("Close")
-        app.staticTexts["Press"].swipeLeft()
+        swipeWorkoutRow("Press", in: app)
         press("Skip exercise")
         press("Continue workout")
         XCTAssertTrue(app.staticTexts["Curl"].waitForExistence(timeout: 5))
@@ -239,12 +258,16 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(button("Adjust exercise", in: app).waitForExistence(timeout: 5))
         XCTAssertFalse(button("Exercises", in: app).exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.8)).tap()
-        press("Close")
+        let close = app.navigationBars["Day 1"].buttons["Close"]
+        XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
+        close.tap()
 
+        openWorkoutListMenu(in: app)
         press("Add exercise")
         press("Row")
         XCTAssertTrue(app.navigationBars["Train"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts.matching(identifier: "Row").count, 2)
+        openWorkoutListMenu(in: app)
         press("Replace exercise")
         press("Press")
         XCTAssertTrue(app.navigationBars["Train"].waitForExistence(timeout: 5))
@@ -271,9 +294,7 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         for choice in ["Hard", "OK", "Easy"] { XCTAssertTrue(button(choice, in: app).exists) }
         press("Close")
-        let curl = app.staticTexts.matching(identifier: "Curl").allElementsBoundByIndex.last(where: \.isHittable)
-        guard let curl else { return XCTFail("Missing Curl in the exercise list") }
-        curl.swipeLeft()
+        swipeWorkoutRow("Curl", in: app)
         press("Select exercise")
         press("Continue workout")
         XCTAssertEqual(app.staticTexts["workoutSetName"].label, "Curl")
@@ -391,6 +412,7 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Press"].exists)
         XCTAssertFalse(button("End rest", in: app).exists)
         press("Close")
+        openWorkoutListMenu(in: app)
         press("Supersets")
         press("Dissolve superset")
         press("This workout only")
@@ -418,6 +440,7 @@ final class RoutineEditorUITests: XCTestCase {
             if session == 1 { allowWorkoutAccessIfRequested(app) }
             press("Complete set")
             press("Close")
+            openWorkoutListMenu(in: app)
             press("Finish workout")
             press("Finish workout")
             let ratingMenu = button("Rate exercise", in: app)
@@ -438,6 +461,7 @@ final class RoutineEditorUITests: XCTestCase {
         app.swipeUp()
         XCTAssertFalse(suggestion.exists)
         tap(app.navigationBars["Day 1"].buttons["Close"])
+        openWorkoutListMenu(in: app)
         press("Finish workout")
         press("Finish workout")
         closeSummary()
@@ -445,6 +469,7 @@ final class RoutineEditorUITests: XCTestCase {
         app.swipeUp()
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5), app.debugDescription)
         press("Close")
+        openWorkoutListMenu(in: app)
         press("Supersets")
         selectSupersetMembers(in: app)
         tap(app.steppers["Rounds: 4"].buttons.element(boundBy: 1))
@@ -492,6 +517,19 @@ final class RoutineEditorUITests: XCTestCase {
             }
             tap(app.navigationBars[spanish ? "Editar ejercicio" : "Edit exercise"].buttons["BackButton"])
         }
+    }
+
+    private func openWorkoutListMenu(in app: XCUIApplication) {
+        let more = app.navigationBars["Train"].buttons["More"]
+        XCTAssertTrue(more.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
+        more.tap()
+    }
+
+    private func swipeWorkoutRow(_ name: String, in app: XCUIApplication) {
+        let row = app.cells.containing(.staticText, identifier: name).firstMatch
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5))
+        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.23, dy: 0.5))
+        start.press(forDuration: 0.12, thenDragTo: end)
     }
 
     private func selectSupersetMembers(in app: XCUIApplication, names: [String] = ["Row", "Press"]) {
@@ -706,7 +744,7 @@ final class RoutineEditorUITests: XCTestCase {
         press("Save")
         app.terminate()
         launch(app, spanish: false)
-        XCTAssertTrue(button("Finish workout", in: app).waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(button("Continue workout", in: app).waitForExistence(timeout: 15), app.debugDescription)
         press("Continue workout")
         XCTAssertTrue(containsText("Set 1 completed").waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(containsText("Set 2 of 4").exists)
@@ -716,6 +754,7 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertFalse(containsText("Set 2 completed").exists)
         press("Complete set")
         press("Close")
+        openWorkoutListMenu(in: app)
         press("Finish workout")
         press("Finish workout")
         XCTAssertTrue(containsText("Partially completed").waitForExistence(timeout: 5))
