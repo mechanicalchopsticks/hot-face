@@ -245,7 +245,8 @@ struct WorkoutSessionView: View {
             WorkoutPhaseView(workout: timer, at: date)
         }
         WorkoutSetPrescription(
-            exercise: set.exercise, equipment: set.equipment, gymID: workout.prescription.gymID)
+            exercise: set.exercise, equipment: set.equipment, gymID: workout.prescription.gymID, showsIcons: rest != nil
+        )
     }
 
     @ViewBuilder
@@ -534,12 +535,25 @@ struct WorkoutSetPrescription: View {
     let exercise: ExercisePrescription
     let equipment: EquipmentDescription?
     let gymID: UUID
+    var showsIcons = false
 
     var body: some View {
-        if let variant = exercise.variant {
-            LabeledContent("Variant", value: variant)
+        if showsIcons {
+            rows.labelStyle(ExerciseEditorLabelStyle())
+        } else {
+            rows.labelStyle(.titleOnly)
         }
-        LabeledContent("Prescription") {
+    }
+
+    @ViewBuilder private var rows: some View {
+        if let variant = exercise.variant {
+            LabeledContent {
+                Text(verbatim: variant)
+            } label: {
+                Label("Variant", systemImage: "slider.horizontal.3")
+            }
+        }
+        LabeledContent {
             VStack(alignment: .trailing) {
                 Text(
                     verbatim: exercise.segments.map { workoutSegmentLabel($0, locale: locale) }.joined(separator: " + ")
@@ -547,8 +561,10 @@ struct WorkoutSetPrescription: View {
                 if exercise.perSide { Text("Per side").font(.caption) }
             }
             .multilineTextAlignment(.trailing)
+        } label: {
+            Label("Prescription", systemImage: exercise.timedHolds == nil ? "repeat" : "timer")
         }
-        LabeledContent("Load") {
+        LabeledContent {
             if let load = exercise.load.value {
                 VStack(alignment: .trailing) {
                     Text(verbatim: TrainingDisplayFormat.load(load, locale: locale))
@@ -558,9 +574,10 @@ struct WorkoutSetPrescription: View {
             } else {
                 Text("Undefined")
             }
+        } label: {
+            Label("Load", systemImage: "scalemass")
         }
         WorkoutEquipmentDetails(exercise: exercise, equipment: equipment, gymID: gymID)
-            .labelStyle(.titleOnly)
     }
 
 }

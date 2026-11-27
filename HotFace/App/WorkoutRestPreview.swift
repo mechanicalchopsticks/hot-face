@@ -16,6 +16,8 @@
         private static let next: ExercisePrescription = {
             var exercise = ExercisePrescription(name: "Peso muerto rumano", sets: 3, segments: [.repetitions(10)])
             exercise.equipmentID = equipment.id
+            exercise.station = "Rack 2"
+            exercise.instructions = "Acercá la barra al cuerpo."
             exercise.load = .confirmed(
                 .init(amount: 40, unit: .kg, representation: .includingEquipment, implementCount: 1))
             return exercise
@@ -121,7 +123,7 @@
         private var nextSetContent: some View {
             WorkoutSetHeader(name: Self.next.name, number: 1, count: 3)
             Divider()
-            WorkoutSetPrescription(exercise: Self.next, equipment: Self.equipment, gymID: Self.gymID)
+            WorkoutSetPrescription(exercise: Self.next, equipment: Self.equipment, gymID: Self.gymID, showsIcons: true)
                 .font(.subheadline)
         }
 
