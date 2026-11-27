@@ -43,11 +43,12 @@ final class RoutineEditorUITests: XCTestCase {
         press("Add routine")
         press("Add day")
         press("Add exercise")
-        for _ in 0..<6 where !picker.isHittable { app.swipeUp() }
+        openSetSettings(in: app, spanish: false)
         XCTAssertTrue(
             picker.label.contains("Aggressive") || picker.value as? String == "Aggressive", picker.debugDescription)
         tap(picker)
         press("Conservative")
+        tap(app.navigationBars["Sets and rest"].buttons["BackButton"])
         tap(app.navigationBars["Edit exercise"].buttons["BackButton"])
         tap(app.navigationBars["Edit day"].buttons["BackButton"])
         press("Cancel")
@@ -188,8 +189,10 @@ final class RoutineEditorUITests: XCTestCase {
         createDayWithExercises(in: app, rowGroup: "Upper")
         press("Add exercise")
         enter("Curl", in: app.textFields["Exercise name"])
+        press("Exercise details")
         press("Exercise group")
         press("Upper")
+        tap(app.navigationBars["Exercise details"].buttons["BackButton"])
         tap(app.navigationBars["Edit exercise"].buttons["BackButton"])
         tap(app.navigationBars["Edit day"].buttons["BackButton"])
         for count in [4, 3, 2] { tap(app.steppers["Sets: \(count)"].buttons.element(boundBy: 0)) }
@@ -567,11 +570,14 @@ final class RoutineEditorUITests: XCTestCase {
             if !app.keyboards.firstMatch.waitForExistence(timeout: 2) { tap(field) }
             field.typeText(name + "\n")
             if name == "Row", let rowGroup {
+                let details = spanish ? "Detalles del ejercicio" : "Exercise details"
+                press(details)
                 press("Create group…")
                 let field = app.alerts.textFields["Group name"]
                 tap(field)
                 field.typeText(rowGroup)
                 tap(app.alerts.buttons[spanish ? "Guardar" : "Save"])
+                tap(app.navigationBars[details].buttons["BackButton"])
             }
             tap(app.navigationBars[spanish ? "Editar ejercicio" : "Edit exercise"].buttons["BackButton"])
         }
@@ -613,6 +619,12 @@ final class RoutineEditorUITests: XCTestCase {
             app.navigationBars[spanish ? "Entrenar" : "Train"].waitForExistence(timeout: 5), app.debugDescription)
     }
 
+    private func openSetSettings(in app: XCUIApplication, spanish: Bool) {
+        let link = button(spanish ? "Series y descansos" : "Sets and rest", in: app)
+        for _ in 0..<5 where !link.isHittable { app.swipeUp() }
+        tap(link)
+    }
+
     private func verifyCustomSetCount(spanish: Bool) {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -647,7 +659,7 @@ final class RoutineEditorUITests: XCTestCase {
         for _ in 0..<5 where !initialReps.isHittable { app.swipeUp() }
         tap(initialReps.buttons.element(boundBy: 0))
 
-        for _ in 0..<5 where !toggle.isHittable { app.swipeUp() }
+        openSetSettings(in: app, spanish: spanish)
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.steppers[count(5)].exists)
         XCTAssertFalse(app.staticTexts[count(5)].exists)
@@ -661,6 +673,7 @@ final class RoutineEditorUITests: XCTestCase {
         switchCustomCount()
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.steppers[count(5)].exists)
+        tap(app.navigationBars[label("Sets and rest", "Series y descansos")].buttons["BackButton"])
         tap(app.navigationBars[editExercise].buttons["BackButton"])
         tap(app.navigationBars[editDay].buttons["BackButton"])
         let activate = button(label("Save and activate", "Guardar y activar"), in: app)
@@ -679,7 +692,7 @@ final class RoutineEditorUITests: XCTestCase {
         for _ in 0..<5 where !savedReps.isHittable { app.swipeUp() }
         XCTAssertTrue(savedReps.exists, app.debugDescription)
 
-        for _ in 0..<5 where !toggle.isHittable { app.swipeUp() }
+        openSetSettings(in: app, spanish: spanish)
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.steppers[count(6)].exists)
         switchCustomCount()
@@ -758,6 +771,7 @@ final class RoutineEditorUITests: XCTestCase {
         press("Add day")
         press("Add exercise")
         enter("Push-up", in: app.textFields["Exercise name"])
+        press("Exercise details")
         let instructions = app.descendants(matching: .any).matching(identifier: "Instructions (optional)")
             .matching(
                 NSPredicate(
@@ -769,6 +783,7 @@ final class RoutineEditorUITests: XCTestCase {
         instructions.tap()
         instructions.typeText("Slow lowering")
         enter("A7", in: app.textFields["Station (optional)"])
+        tap(app.navigationBars["Exercise details"].buttons["BackButton"])
         reveal(app.segmentedControls.buttons["To failure"])
         tap(app.segmentedControls.buttons["To failure"])
         reveal(button("Equipment", in: app))
@@ -1041,8 +1056,7 @@ final class RoutineEditorUITests: XCTestCase {
             XCTAssertEqual(toggle.value as? String, "1")
         }
         func configureSegmentsAndOverrides() {
-            reveal(setCount)
-            XCTAssertTrue(app.staticTexts[label("Sets and rest", "Series y descansos")].exists)
+            openSetSettings(in: app, spanish: spanish)
             reveal(restBetween)
             enable(restBetween)
             XCTAssertEqual(setCount.value as? String, "0")
@@ -1052,6 +1066,8 @@ final class RoutineEditorUITests: XCTestCase {
             XCTAssertEqual(restBetween.value as? String, "1")
             for _ in 0..<4 where !setCount.isHittable { app.swipeDown() }
             enable(setCount)
+            tap(app.navigationBars[label("Sets and rest", "Series y descansos")].buttons["BackButton"])
+            for _ in 0..<4 where !perSide.isHittable { app.swipeDown() }
             reveal(perSide)
             enable(perSide)
             reveal(addSegment)
@@ -1097,10 +1113,14 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(button(dayTwo, in: app).exists)
         press("Pierna")
         press("Squat")
-        for toggle in [setCount, restBetween, restAfter, perSide] {
+        openSetSettings(in: app, spanish: spanish)
+        for toggle in [setCount, restBetween, restAfter] {
             reveal(toggle)
             XCTAssertEqual(toggle.value as? String, "1")
         }
+        tap(app.navigationBars[label("Sets and rest", "Series y descansos")].buttons["BackButton"])
+        for _ in 0..<4 where !perSide.isHittable { app.swipeDown() }
+        XCTAssertEqual(perSide.value as? String, "1")
         reveal(addSegment)
         XCTAssertEqual(app.segmentedControls.count, 2)
         tap(app.navigationBars[editExercise].buttons["BackButton"])
