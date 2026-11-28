@@ -499,6 +499,20 @@ final class RoutineEditorUITests: XCTestCase {
             return
         }
         let elapsed = String(session.label[range])
+        press("Progreso y récords")
+        let card = app.buttons["exerciseProgressCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5), app.debugDescription)
+        for title in ["Sentadilla", "Gym", "Máximo de repeticiones", "10", "reps"] {
+            XCTAssertTrue(card.label.contains(title), card.label)
+        }
+        let progress = XCTAttachment(screenshot: app.screenshot())
+        progress.name = "Exercise progress cards"
+        progress.lifetime = .keepAlways
+        add(progress)
+        tap(card)
+        XCTAssertTrue(app.navigationBars["Sentadilla"].waitForExistence(timeout: 5))
+        tap(app.navigationBars["Sentadilla"].buttons["BackButton"])
+        tap(app.navigationBars["Progreso y récords"].buttons["BackButton"])
         tap(session)
         XCTAssertTrue(row(elapsed).waitForExistence(timeout: 5))
         for title in ["Previsto", "Registrado", "Series 1 y 2", "Sin realizar", "Difícil"] {
