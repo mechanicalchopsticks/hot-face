@@ -449,60 +449,6 @@ private struct ProgressionFields: View {
     }
 }
 
-struct FinishedWorkoutView: View {
-    @State var summary: WorkoutSummary
-    let close: () -> Void
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.locale) private var locale
-    @State private var failed = false
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text(verbatim: summary.name)
-                    if summary.partial { Text("Partially completed") }
-                }
-                ForEach(summary.exercises) { exercise in
-                    Section {
-                        ForEach(exercise.sets) { set in
-                            RecordedSetView(set: set)
-                        }
-                        if exercise.unperformed > 0 { Text("Unperformed sets: \(exercise.unperformed)") }
-                        if let effort = exercise.effort {
-                            Text(effort == .easy ? "Easy" : "Hard")
-                        } else if !exercise.sets.isEmpty {
-                            Menu("Rate exercise") {
-                                Button("Easy") { rate(exercise.id, .easy) }
-                                Button("Hard") { rate(exercise.id, .hard) }
-                            }
-                        }
-                    } header: {
-                        Text(verbatim: exercise.prescription.name)
-                    }
-                }
-            }
-            .onChange(of: scenePhase, initial: true) {
-                guard scenePhase == .active else { return }
-                do { try TrainingStorage.openStore().acknowledgeWorkoutSummary(id: summary.id) } catch { failed = true }
-            }
-            .navigationTitle("Workout summary")
-            .toolbar { Button("Done", action: close) }
-            .alert("Could not update workout", isPresented: $failed) { Button("OK") {} }
-        }
-    }
-
-    private func rate(_ exerciseID: UUID, _ effort: Effort) {
-        do {
-            let store = try TrainingStorage.openStore()
-            _ = try store.apply(
-                SessionCommand(sessionID: summary.id, action: .rateFinished(exerciseID: exerciseID, effort: effort)),
-                clock: SystemWorkoutClock())
-            summary = try store.workoutSummary(id: summary.id)
-        } catch { failed = true }
-    }
-}
-
 struct WorkoutSetHeader: View {
     let name: String
     let number: Int
@@ -763,17 +709,7 @@ struct RecordedSetView: View {
                 Text("Second side").font(.caption)
                 segments(second, perSide: false)
             }
-            if let load = set.performance.load {
-                Text(verbatim: TrainingDisplayFormat.load(load, locale: locale))
-                Text(load.representation.title).font(.caption)
-                if load.representation == .perImplement
-                    || (load.representation == .combined && load.implementCount > 1)
-                {
-                    LabeledContent(
-                        "Dumbbells used",
-                        value: load.implementCount.formatted(.number.locale(locale)))
-                }
-            }
+            if let load = set.performance.load { RecordedLoadDetails(load: load) }
         }
     }
 
@@ -787,6 +723,23 @@ struct RecordedSetView: View {
             case .repetitions(let count):
                 if perSide { Text("\(count) reps per side") } else { Text("\(count) reps") }
             }
+        }
+    }
+}
+
+struct RecordedLoadDetails: View {
+    let load: ExerciseLoad
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Text(verbatim: TrainingDisplayFormat.load(load, locale: locale))
+        Text(load.representation.title).font(.caption)
+        if load.representation == .perImplement
+            || (load.representation == .combined && load.implementCount > 1)
+        {
+            LabeledContent(
+                "Dumbbells used",
+                value: load.implementCount.formatted(.number.locale(locale)))
         }
     }
 }
