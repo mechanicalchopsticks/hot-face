@@ -321,63 +321,144 @@ struct HistorySetComparison: View {
 struct EquipmentName: View {
     let equipment: EquipmentDescription
     let gymID: UUID
-    var body: some View {
-        if equipment.isGeneric(in: gymID) { Text(equipment.kind.title) } else { Text(verbatim: equipment.name) }
+    var text: Text {
+        equipment.isGeneric(in: gymID) ? Text(equipment.kind.title) : Text(verbatim: equipment.name)
     }
+    var body: some View { text }
 }
 
 private struct ProgressViewList: View {
     let groups: [ExerciseProgress]
-    @Environment(\.locale) private var locale
+
     var body: some View {
-        List(groups) { group in
-            NavigationLink {
-                List {
-                    Section("Personal records") {
-                        if let load = group.heaviestLoad {
-                            LabeledContent("Heaviest load", value: TrainingDisplayFormat.load(load, locale: locale))
-                        }
-                        if let reps = group.mostRepetitions {
-                            LabeledContent("Most repetitions", value: reps.formatted())
-                        }
-                        if let seconds = group.longestHold {
-                            LabeledContent(
-                                "Longest hold", value: TrainingDisplayFormat.duration(seconds: seconds, locale: locale))
-                        }
-                        if group.heaviestLoad == nil && group.mostRepetitions == nil && group.longestHold == nil {
-                            Text("No measured record")
-                        }
+        ScrollView {
+            LazyVStack(spacing: 10) {
+                ForEach(groups) { group in
+                    NavigationLink {
+                        ExerciseProgressDetail(group: group)
+                    } label: {
+                        ExerciseProgressCard(group: group)
                     }
-                    Section("Performed sets") {
-                        ForEach(group.sets) { set in
-                            VStack(alignment: .leading) {
-                                Text(set.performedAt, style: .date).font(.caption)
-                                RecordedSetView(set: set)
-                            }
-                        }
-                    }
-                }.navigationTitle(Text(verbatim: group.id.name))
-            } label: {
-                VStack(alignment: .leading) {
-                    Text(verbatim: group.id.name).font(.headline)
-                    Text(verbatim: group.gymName)
-                    if let item = group.equipment { EquipmentName(equipment: item, gymID: group.id.gymID) }
-                    if let variant = group.id.variant { Text(verbatim: variant) }
-                    if let station = group.id.station { Text(verbatim: station) }
-                    if let band = group.id.bandColor { BandColorLabel(color: band) }
-                    if group.id.perSide { Text("Per side") }
-                    if let unit = group.id.unit, let representation = group.id.representation {
-                        HStack {
-                            Text(verbatim: unit.rawValue)
-                            Text(representation.title)
-                        }
-                        if let count = group.id.implementCount, count > 1 {
-                            LabeledContent("Dumbbells used", value: count.formatted())
-                        }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("exerciseProgressCard")
+                }
+            }.padding(.horizontal, 16).padding(.vertical, 10)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Progress and records")
+    }
+}
+
+private struct ExerciseProgressCard: View {
+    let group: ExerciseProgress
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: group.id.name).font(.title3.bold())
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            context
+                .font(.subheadline).foregroundStyle(.secondary)
+            featuredRecord.padding(.top, 4)
+        }
+        .padding(.horizontal, 15).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 17))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var context: some View {
+        let id = group.id
+        let gym = Text(verbatim: group.gymName)
+        let parts: [Text] = [
+            group.equipment.map { EquipmentName(equipment: $0, gymID: id.gymID).text },
+            id.variant.map { Text(verbatim: $0) },
+            id.station.map { Text(verbatim: $0) },
+            id.representation.map { Text($0.title) },
+            id.perSide ? Text("Per side") : nil,
+        ].compactMap { $0 }
+        parts.reduce(gym) { Text("\($0) · \($1)") }
+        if let band = id.bandColor { BandColorLabel(color: band) }
+        if let count = id.implementCount, count > 1 {
+            LabeledContent("Dumbbells used", value: count.formatted(.number.locale(locale)))
+        }
+    }
+
+    @ViewBuilder private var featuredRecord: some View {
+        if let load = group.heaviestLoad {
+            record(
+                "Heaviest load", symbol: "scalemass", value: load.amount.formatted(.number.locale(locale)),
+                unit: Text(verbatim: load.unit.rawValue))
+        } else if let seconds = group.longestHold {
+            record(
+                "Longest hold", symbol: "timer", value: seconds.formatted(.number.locale(locale)),
+                unit: Text(verbatim: UnitDuration.seconds.symbol))
+        } else if let reps = group.mostRepetitions {
+            record(
+                "Most repetitions", symbol: "repeat", value: reps.formatted(.number.locale(locale)), unit: Text("reps"))
+        } else {
+            Text("No measured record").font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
+    private func record(_ title: LocalizedStringKey, symbol: String, value: String, unit: Text) -> some View {
+        let label = Label {
+            Text(title).foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(.tint)
+        }.font(.subheadline.weight(.medium))
+        let amount = HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(verbatim: value).font(.title.bold()).monospacedDigit()
+            unit.font(.subheadline.weight(.semibold))
+        }.foregroundStyle(.tint)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                label
+                Spacer(minLength: 8)
+                amount
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                label
+                amount
+            }
+        }
+    }
+}
+
+private struct ExerciseProgressDetail: View {
+    let group: ExerciseProgress
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        List {
+            Section("Personal records") {
+                if let load = group.heaviestLoad {
+                    LabeledContent("Heaviest load", value: TrainingDisplayFormat.load(load, locale: locale))
+                }
+                if let reps = group.mostRepetitions {
+                    LabeledContent("Most repetitions", value: reps.formatted())
+                }
+                if let seconds = group.longestHold {
+                    LabeledContent(
+                        "Longest hold", value: TrainingDisplayFormat.duration(seconds: seconds, locale: locale))
+                }
+                if group.heaviestLoad == nil && group.mostRepetitions == nil && group.longestHold == nil {
+                    Text("No measured record")
+                }
+            }
+            Section("Performed sets") {
+                ForEach(group.sets) { set in
+                    VStack(alignment: .leading) {
+                        Text(set.performedAt, style: .date).font(.caption)
+                        RecordedSetView(set: set)
                     }
                 }
             }
-        }.navigationTitle("Progress and records")
+        }.navigationTitle(Text(verbatim: group.id.name))
     }
 }
 
