@@ -75,63 +75,150 @@ struct HistoryView: View {
 private struct SessionHeading: View {
     @Environment(\.locale) private var locale
     let session: WorkoutSummary
-    var showsDurationLabel = false
+    var detailed = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: detailed ? 6 : 4) {
             Text(session.finishedAt, style: .date).font(.caption).foregroundStyle(.secondary)
-            Text(verbatim: session.name).font(.headline)
+            Text(verbatim: session.name).font(detailed ? .largeTitle.bold() : .headline)
             Text(verbatim: "\(session.snapshot.routineName) · \(session.snapshot.gymName)")
-            HStack {
-                Text(session.partial ? "Partially completed" : "Completed")
-                if session.duration >= 0 {
-                    if showsDurationLabel { Text("Total duration") }
-                    Text(verbatim: TrainingDisplayFormat.duration(seconds: Int(session.duration), locale: locale))
-                } else {
-                    Text("Duration unknown")
-                }
-            }.font(.subheadline).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { metrics }
+                VStack(alignment: .leading, spacing: 4) { metrics }
+            }
+            .font(.subheadline)
+            .foregroundStyle(detailed ? Color.accentColor : Color.secondary)
+        }
+    }
+
+    @ViewBuilder private var metrics: some View {
+        Text(session.partial ? "Partially completed" : "Completed")
+        if session.duration >= 0 {
+            let elapsed = Duration.seconds(Int(session.duration)).formatted(
+                .time(pattern: .hourMinuteSecond).locale(locale))
+            Label {
+                Text(verbatim: elapsed).monospacedDigit()
+            } icon: {
+                Image(systemName: "clock")
+            }
+        } else {
+            Text("Duration unknown")
+        }
+        if detailed {
+            let recorded = session.exercises.reduce(0) { $0 + $1.sets.count }
+            let planned = session.exercises.reduce(recorded) { $0 + $1.unperformed }
+            Label("\(recorded) of \(planned) sets", systemImage: "checkmark.circle")
         }
     }
 }
 
 private struct HistorySessionDetail: View {
     let session: WorkoutSummary
-    @Environment(\.locale) private var locale
 
     var body: some View {
-        List {
-            SessionHeading(session: session, showsDurationLabel: true)
-            NavigationLink("Session notes") { HistoryNotesView(sessionID: session.id) }
-            ForEach(session.exercises) { exercise in
-                Section {
-                    Text(
-                        verbatim: TrainingDisplayFormat.prescription(
-                            exercise.prescription, sets: exercise.prescription.sets ?? 0, locale: locale))
-                    if let equipment = session.snapshot.equipment.first(where: {
-                        $0.id == exercise.prescription.equipmentID
-                    }) {
-                        EquipmentName(equipment: equipment, gymID: session.snapshot.gymID)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                SessionHeading(session: session, detailed: true)
+                NavigationLink {
+                    HistoryNotesView(sessionID: session.id)
+                } label: {
+                    HStack {
+                        Label("Session notes", systemImage: "note.text")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                     }
-                    if let color = exercise.prescription.bandColor {
-                        LabeledContent("Band color") { BandColorLabel(color: color) }
-                    }
-                    if let effort = exercise.effort { Text(effort == .easy ? "Easy" : "Hard") }
-                    let byNumber = Dictionary(grouping: exercise.sets, by: \.number)
-                    let count = max(exercise.prescription.sets ?? 0, exercise.sets.last?.number ?? 0)
-                    ForEach(0..<count, id: \.self) { index in
-                        if let sets = byNumber[index + 1] {
-                            ForEach(sets) { set in RecordedSetView(set: set) }
-                        } else {
-                            LabeledContent("Set \(index + 1)") {
-                                Text(exercise.skipped ? "Skipped" : "Unperformed")
-                            }
-                        }
-                    }
-                } header: {
-                    Text(verbatim: exercise.prescription.name)
+                    .padding()
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
+                }
+                ForEach(session.exercises) { exercise in
+                    SummaryExerciseCard(
+                        exercise: exercise,
+                        equipment: session.snapshot.equipment.first { $0.id == exercise.prescription.equipmentID },
+                        gymID: session.snapshot.gymID)
+                }
+            }.padding()
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Workout details").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct HistorySetComparison: View {
+    let exercise: WorkoutSummary.Exercise
+    let groups: [SummarySetGroup]
+    let showsLoads: Bool
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            ForEach(groups.indices, id: \.self) { index in
+                let group = groups[index]
+                VStack(alignment: .leading, spacing: 6) {
+                    position(group)
+                    Text("Planned").font(.caption)
+                    target
+                    Text("Recorded").font(.caption)
+                    result(group)
                 }
             }
-        }.navigationTitle("Workout details").navigationBarTitleDisplayMode(.inline)
+        } else {
+            Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 10) {
+                GridRow {
+                    Text("Sets").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Planned")
+                    Text("Recorded")
+                }.font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Divider().gridCellUnsizedAxes(.horizontal)
+                ForEach(groups.indices, id: \.self) { index in
+                    let group = groups[index]
+                    GridRow(alignment: .firstTextBaseline) {
+                        position(group).gridColumnAlignment(.leading)
+                        target.accessibilityHint("Planned")
+                        result(group).accessibilityHint("Recorded")
+                    }
+                }
+            }.font(.subheadline)
+        }
+    }
+
+    private func position(_ group: SummarySetGroup) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: group.statusSymbol)
+                .foregroundStyle(group.performance == nil ? Color.secondary : Color.accentColor)
+                .accessibilityHidden(true)
+            group.title
+        }.accessibilityElement(children: .combine)
+            .accessibilityValue(
+                group.performance.map { $0.isPartial ? Text("Partially completed") : Text("Completed") }
+                    ?? Text(exercise.skipped ? "Skipped" : "Unperformed"))
+    }
+
+    private var target: some View {
+        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) {
+            ForEach(exercise.prescription.segments.indices, id: \.self) { index in
+                let segment = exercise.prescription.segments[index]
+                if case .seconds(let seconds) = segment {
+                    Text(
+                        verbatim: Duration.seconds(seconds).formatted(
+                            .units(allowed: [.seconds], width: .abbreviated).locale(locale)))
+                } else {
+                    Text(verbatim: workoutSegmentLabel(segment, locale: locale))
+                }
+            }
+            if exercise.prescription.perSide { Text("Per side").font(.caption) }
+        }.foregroundStyle(.secondary)
+    }
+
+    private func result(_ group: SummarySetGroup) -> some View {
+        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
+            if let performance = group.performance {
+                SummarySegments(performance: performance, showsIcons: false)
+                if showsLoads, let load = performance.load { RecordedLoadDetails(load: load) }
+            } else {
+                Text(exercise.skipped ? "Skipped" : "Unperformed").foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

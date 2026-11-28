@@ -76,7 +76,7 @@ struct FinishedWorkoutView: View {
     }
 }
 
-private struct SummarySetGroup {
+struct SummarySetGroup {
     var first: Int
     var last: Int
     let performance: SetPerformance?
@@ -101,6 +101,11 @@ private struct SummarySetGroup {
         return groups
     }
 
+    var statusSymbol: String {
+        guard let performance else { return "minus.circle" }
+        return performance.isPartial ? "circle.lefthalf.filled" : "checkmark.circle"
+    }
+
     var title: Text {
         if first == last { return Text("Set \(first)") }
         if last - first == 1 { return Text("Sets \(first) and \(last)") }
@@ -108,11 +113,11 @@ private struct SummarySetGroup {
     }
 }
 
-private struct SummaryExerciseCard: View {
+struct SummaryExerciseCard: View {
     let exercise: WorkoutSummary.Exercise
     let equipment: EquipmentDescription?
     let gymID: UUID
-    let rate: (Effort) -> Void
+    var rate: ((Effort) -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -137,57 +142,63 @@ private struct SummaryExerciseCard: View {
             }
             .labelStyle(ExerciseEditorLabelStyle())
 
-            ForEach(groups.indices, id: \.self) { index in
-                let group = groups[index]
-                let partial = group.performance?.isPartial == true
-                let status: LocalizedStringKey =
-                    group.performance == nil
-                    ? (exercise.skipped ? "Skipped" : "Unperformed") : (partial ? "Partially completed" : "Completed")
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(
-                        systemName: group.performance == nil
-                            ? "minus.circle" : (partial ? "circle.lefthalf.filled" : "checkmark.circle")
-                    )
-                    .foregroundStyle(group.performance == nil ? Color.secondary : Color.accentColor)
-                    .accessibilityHidden(true)
-                    let layout =
-                        typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-                    layout {
-                        group.title.foregroundStyle(.secondary)
-                        if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
-                        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
-                            if let performance = group.performance {
-                                if partial { Text("Partially completed").foregroundStyle(.secondary) }
-                                SummarySegments(performance: performance)
-                                if !hasSharedLoad, let load = performance.load { RecordedLoadDetails(load: load) }
-                            } else {
-                                Text(status).foregroundStyle(.secondary)
+            if rate == nil {
+                if let color = exercise.prescription.bandColor {
+                    LabeledContent("Band color") { BandColorLabel(color: color) }
+                }
+                HistorySetComparison(exercise: exercise, groups: groups, showsLoads: !hasSharedLoad)
+            } else {
+                ForEach(groups.indices, id: \.self) { index in
+                    let group = groups[index]
+                    let partial = group.performance?.isPartial == true
+                    let status: LocalizedStringKey =
+                        group.performance == nil
+                        ? (exercise.skipped ? "Skipped" : "Unperformed")
+                        : (partial ? "Partially completed" : "Completed")
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: group.statusSymbol)
+                            .foregroundStyle(group.performance == nil ? Color.secondary : Color.accentColor)
+                            .accessibilityHidden(true)
+                        let layout =
+                            typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading))
+                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                        layout {
+                            group.title.foregroundStyle(.secondary)
+                            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
+                            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
+                                if let performance = group.performance {
+                                    if partial { Text("Partially completed").foregroundStyle(.secondary) }
+                                    SummarySegments(performance: performance)
+                                    if !hasSharedLoad, let load = performance.load { RecordedLoadDetails(load: load) }
+                                } else {
+                                    Text(status).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
+                    .font(.subheadline)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(group.performance != nil && !partial ? Text("Completed") : Text(""))
                 }
-                .font(.subheadline)
-                .accessibilityElement(children: .combine)
-                .accessibilityValue(group.performance != nil && !partial ? Text("Completed") : Text(""))
+
             }
 
             if let effort = exercise.effort {
                 Divider()
                 LabeledContent("Effort") { Text(effort == .easy ? "Easy" : "Hard").fontWeight(.semibold) }
                     .font(.subheadline)
-            } else if !exercise.sets.isEmpty {
+            } else if let rate, !exercise.sets.isEmpty {
                 Divider()
                 ViewThatFits(in: .horizontal) {
                     HStack {
                         Text("Rate exercise")
                         Spacer()
-                        ratingButtons
+                        ratingButtons(rate)
                     }
                     VStack(alignment: .leading) {
                         Text("Rate exercise")
-                        ratingButtons
+                        ratingButtons(rate)
                     }
                 }.font(.subheadline)
             }
@@ -197,7 +208,7 @@ private struct SummaryExerciseCard: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 19))
     }
 
-    private var ratingButtons: some View {
+    private func ratingButtons(_ rate: @escaping (Effort) -> Void) -> some View {
         HStack {
             Button("Easy") { rate(.easy) }
             Button("Hard") { rate(.hard) }
@@ -205,8 +216,9 @@ private struct SummaryExerciseCard: View {
     }
 }
 
-private struct SummarySegments: View {
+struct SummarySegments: View {
     let performance: SetPerformance
+    var showsIcons = true
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -226,15 +238,17 @@ private struct SummarySegments: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 switch segment {
                 case .seconds(let seconds):
-                    Image(systemName: "timer").foregroundStyle(.tint).accessibilityHidden(true)
+                    if showsIcons { Image(systemName: "timer").foregroundStyle(.tint).accessibilityHidden(true) }
                     Text(
                         verbatim: Duration.seconds(seconds).formatted(
                             .units(allowed: [.seconds], width: .abbreviated).locale(locale)))
                 case .toFailure:
-                    Image(systemName: "flag.checkered").foregroundStyle(.tint).accessibilityHidden(true)
+                    if showsIcons {
+                        Image(systemName: "flag.checkered").foregroundStyle(.tint).accessibilityHidden(true)
+                    }
                     Text("To failure · Reps unspecified")
                 case .repetitions(let count):
-                    Image(systemName: "repeat").foregroundStyle(.tint).accessibilityHidden(true)
+                    if showsIcons { Image(systemName: "repeat").foregroundStyle(.tint).accessibilityHidden(true) }
                     Text("\(count) reps")
                 }
             }.fontWeight(.semibold).monospacedDigit()
