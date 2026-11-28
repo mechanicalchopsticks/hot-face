@@ -7,6 +7,9 @@ import UniformTypeIdentifiers
 
 struct HistoryView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var history: WorkoutHistory?
     @State private var changes: [PrescriptionHistoryEntry] = []
     @State private var failed = false
@@ -16,31 +19,48 @@ struct HistoryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if failed {
-                    Button("Could not load history. Try again", action: reload)
-                } else if let history {
-                    NavigationLink("Notes") { HistoryNotesView(sessionID: nil) }
-                    if !changes.isEmpty {
-                        NavigationLink("Usual prescription changes") { PrescriptionChangesView(changes: changes) }
-                    }
-                    if history.sessions.isEmpty {
-                        ContentUnavailableView(
-                            "No workouts yet", systemImage: "clock",
-                            description: Text("Your finished workouts will appear here."))
-                    } else {
-                        NavigationLink("Progress and records") { ProgressViewList(groups: history.progress) }
-                        ForEach(history.sessions) { session in
-                            NavigationLink {
-                                HistorySessionDetail(session: session)
-                            } label: {
-                                SessionHeading(session: session)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    if failed {
+                        Button("Could not load history. Try again", action: reload)
+                    } else if let history {
+                        let layout =
+                            typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                            : AnyLayout(HStackLayout(spacing: 6))
+                        layout {
+                            if !history.sessions.isEmpty {
+                                NavigationLink {
+                                    ProgressViewList(groups: history.progress)
+                                } label: {
+                                    shortcut("Progress", symbol: "chart.xyaxis.line")
+                                }
+                                .accessibilityLabel("Progress and records")
                             }
-                            .accessibilityIdentifier("historySession")
+                            NavigationLink {
+                                HistoryNotesView(sessionID: nil)
+                            } label: {
+                                shortcut("Notes", symbol: "note.text")
+                            }
+                            if !changes.isEmpty {
+                                NavigationLink {
+                                    PrescriptionChangesView(changes: changes)
+                                } label: {
+                                    shortcut("Changes", symbol: "list.bullet.rectangle")
+                                }.accessibilityLabel("Usual prescription changes")
+                            }
+                        }.padding(.bottom, 4)
+                        if history.sessions.isEmpty {
+                            ContentUnavailableView(
+                                "No workouts yet", systemImage: "clock",
+                                description: Text("Your finished workouts will appear here."))
+                        } else {
+                            sessionDays(history.sessions)
                         }
                     }
-                }
+                }.padding(.horizontal, 16).padding(.vertical, 10)
             }
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("History")
             .toolbar {
                 Button("Export CSV", systemImage: "square.and.arrow.up") {
@@ -62,6 +82,36 @@ struct HistoryView: View {
         }
     }
 
+    private func shortcut(_ title: LocalizedStringKey, symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+    }
+
+    private func sessionDays(_ sessions: [WorkoutSummary]) -> some View {
+        var localCalendar = calendar
+        localCalendar.timeZone = timeZone
+        let days = Dictionary(grouping: sessions) { localCalendar.startOfDay(for: $0.finishedAt) }
+        let dateFormat = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+        return ForEach(days.sorted { $0.key > $1.key }, id: \.key) { day, sessions in
+            let currentYear = localCalendar.isDate(day, equalTo: .now, toGranularity: .year)
+            Text(day, format: currentYear ? dateFormat : dateFormat.year())
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.leading, 3).padding(.top, 6)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("historyDay")
+            ForEach(sessions) { session in
+                NavigationLink {
+                    HistorySessionDetail(session: session)
+                } label: {
+                    HistorySessionCard(session: session)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("historySession")
+            }
+        }
+    }
+
     private func reload() {
         do {
             let store = try TrainingStorage.openStore()
@@ -72,30 +122,56 @@ struct HistoryView: View {
     }
 }
 
-private struct SessionHeading: View {
-    @Environment(\.locale) private var locale
+private struct HistorySessionCard: View {
     let session: WorkoutSummary
-    var detailed = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: detailed ? 6 : 4) {
-            Text(session.finishedAt, style: .date).font(.caption).foregroundStyle(.secondary)
-            Text(verbatim: session.name).font(detailed ? .largeTitle.bold() : .headline)
-            Text(verbatim: "\(session.snapshot.routineName) · \(session.snapshot.gymName)")
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { metrics }
-                VStack(alignment: .leading, spacing: 4) { metrics }
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(verbatim: session.name).font(.title3.bold())
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
             }
-            .font(.subheadline)
-            .foregroundStyle(detailed ? Color.accentColor : Color.secondary)
+            Text(verbatim: "\(session.snapshot.routineName) · \(session.snapshot.gymName)")
+                .font(.subheadline).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    status
+                    Spacer(minLength: 8)
+                    HistoryDuration(duration: session.duration)
+                }
+                VStack(alignment: .leading) {
+                    status
+                    HistoryDuration(duration: session.duration)
+                }
+            }.font(.subheadline.weight(.semibold)).padding(.top, 4)
         }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 17))
+        .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var metrics: some View {
-        Text(session.partial ? "Partially completed" : "Completed")
-        if session.duration >= 0 {
-            let elapsed = Duration.seconds(Int(session.duration)).formatted(
-                .time(pattern: .hourMinuteSecond).locale(locale))
+    private var status: some View {
+        Label(
+            session.partial ? "Partial" : "Completed",
+            systemImage: session.partial ? "circle.lefthalf.filled" : "checkmark.circle"
+        )
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(session.partial ? Color.accentColor : .secondary)
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(
+            session.partial ? Color.accentColor.opacity(0.10) : Color(uiColor: .systemGroupedBackground), in: Capsule())
+    }
+}
+
+private struct HistoryDuration: View {
+    @Environment(\.locale) private var locale
+    let duration: TimeInterval
+
+    var body: some View {
+        if duration >= 0 {
+            let elapsed = Duration.seconds(Int(duration)).formatted(.time(pattern: .hourMinuteSecond).locale(locale))
             Label {
                 Text(verbatim: elapsed).monospacedDigit()
             } icon: {
@@ -104,11 +180,31 @@ private struct SessionHeading: View {
         } else {
             Text("Duration unknown")
         }
-        if detailed {
-            let recorded = session.exercises.reduce(0) { $0 + $1.sets.count }
-            let planned = session.exercises.reduce(recorded) { $0 + $1.unperformed }
-            Label("\(recorded) of \(planned) sets", systemImage: "checkmark.circle")
+    }
+}
+
+private struct SessionHeading: View {
+    let session: WorkoutSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(session.finishedAt, style: .date).font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: session.name).font(.largeTitle.bold())
+            Text(verbatim: "\(session.snapshot.routineName) · \(session.snapshot.gymName)")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { metrics }
+                VStack(alignment: .leading, spacing: 4) { metrics }
+            }
+            .font(.subheadline).foregroundStyle(.tint)
         }
+    }
+
+    @ViewBuilder private var metrics: some View {
+        Text(session.partial ? "Partially completed" : "Completed")
+        HistoryDuration(duration: session.duration)
+        let recorded = session.exercises.reduce(0) { $0 + $1.sets.count }
+        let planned = session.exercises.reduce(recorded) { $0 + $1.unperformed }
+        Label("\(recorded) of \(planned) sets", systemImage: "checkmark.circle")
     }
 }
 
@@ -118,7 +214,7 @@ private struct HistorySessionDetail: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                SessionHeading(session: session, detailed: true)
+                SessionHeading(session: session)
                 NavigationLink {
                     HistoryNotesView(sessionID: session.id)
                 } label: {

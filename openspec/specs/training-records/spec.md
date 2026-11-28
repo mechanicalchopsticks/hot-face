@@ -9,6 +9,10 @@ Preserve and present what users actually performed, how their usual prescription
 ### Requirement: Faithful workout history
 The app SHALL show complete and partial sessions, performed sets and values, skipped work, and their routine and gym context without rewriting sessions after a routine edit.
 
+#### Scenario: Browse sessions by day
+- **WHEN** a user opens History
+- **THEN** sessions appear newest first under one heading per local finish date, with a separate card showing each session’s day name, routine, gym, completion status and total duration
+
 #### Scenario: Review a partial session
 - **WHEN** a user opens a session finished before all prescribed work was done
 - **THEN** the history distinguishes performed sets from unperformed work and shows retained ratings
