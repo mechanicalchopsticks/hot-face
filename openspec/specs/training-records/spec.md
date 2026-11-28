@@ -15,7 +15,11 @@ The app SHALL show complete and partial sessions, performed sets and values, ski
 
 #### Scenario: Review total session duration
 - **WHEN** a user views a complete or partial session in the History list or opens its detail
-- **THEN** both views show the elapsed time from the recorded start to finish, including rests, in minutes and two-digit seconds
+- **THEN** both views show the elapsed time from the recorded start to finish, including rests, as h:mm:ss, with hours always visible and minutes and seconds padded to two digits
+
+#### Scenario: Compare planned and recorded work
+- **WHEN** a user opens a past session
+- **THEN** its exercise cards compare the prescription saved with the session to the recorded performance, group consecutive identical results, and distinguish complete, partial, skipped and unperformed work
 
 #### Scenario: Review band resistance
 - **WHEN** a user opens a session that prescribed a specific resistance band color

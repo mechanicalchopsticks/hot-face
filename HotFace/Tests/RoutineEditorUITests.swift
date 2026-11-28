@@ -454,6 +454,26 @@ final class RoutineEditorUITests: XCTestCase {
         press("Difícil")
         XCTAssertTrue(row("Esfuerzo, Difícil").waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Fácil"].exists)
+
+        press("Listo")
+        tap(app.tabBars.buttons["Historial"])
+        let session = app.buttons["historySession"].firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        guard let range = session.label.range(of: #"\b0:[0-5][0-9]:[0-5][0-9]\b"#, options: .regularExpression) else {
+            XCTFail("Missing h:mm:ss duration in \(session.label)")
+            return
+        }
+        let elapsed = String(session.label[range])
+        tap(session)
+        XCTAssertTrue(row(elapsed).waitForExistence(timeout: 5))
+        for title in ["Previsto", "Registrado", "Series 1 y 2", "Sin realizar", "Difícil"] {
+            XCTAssertTrue(row(title).exists, app.debugDescription)
+        }
+        let detail = XCTAttachment(screenshot: app.screenshot())
+        detail.name = "History comparison"
+        detail.lifetime = .keepAlways
+        add(detail)
+
     }
 
     func testUpcomingSetExerciseAndSupersetHeadingsInSpanish() {
@@ -883,14 +903,14 @@ final class RoutineEditorUITests: XCTestCase {
         press("History")
         let historyRow = app.buttons["historySession"].firstMatch
         let label = historyRow.label
-        guard let range = label.range(of: #"[0-9]+:[0-5][0-9]"#, options: .regularExpression) else {
-            XCTFail("Missing elapsed minutes and seconds in \(label)")
+        guard let range = label.range(of: #"\b[0-9]+:[0-5][0-9]:[0-5][0-9]\b"#, options: .regularExpression) else {
+            XCTFail("Missing h:mm:ss duration in \(label)")
             return
         }
         let elapsed = String(label[range])
         tap(historyRow)
         XCTAssertTrue(containsText(elapsed).waitForExistence(timeout: 5), app.debugDescription)
-        for text in ["Set 1 completed", "12 reps", "Set 2 completed", "To failure · Reps unspecified"] {
+        for text in ["Planned", "Recorded", "12 reps", "To failure · Reps unspecified"] {
             XCTAssertTrue(containsText(text).waitForExistence(timeout: 5), app.debugDescription)
         }
 
