@@ -428,6 +428,41 @@ final class RoutineEditorUITests: XCTestCase {
         press("Completar serie")
     }
 
+    func testHistoryGroupsCompleteAndPartialSessionsByDay() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        func closeSummary() {
+            let bar = app.navigationBars["Resumen del entrenamiento"]
+            let done = bar.buttons["Listo"]
+            XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
+            done.tap()
+            XCTAssertTrue(bar.waitForNonExistence(timeout: 8), app.debugDescription)
+        }
+        createDayWithExercises(in: app, names: ["Sentadilla"], sets: 1, spanish: true)
+        openWorkoutInSpanish(app)
+        press("Completar serie")
+        closeSummary()
+        press("Día 1")
+        tap(app.navigationBars["Entrenar"].buttons["Más"])
+        press("Finalizar entrenamiento")
+        press("Finalizar entrenamiento")
+        closeSummary()
+
+        tap(app.tabBars.buttons["Historial"])
+        let cards = app.buttons.matching(identifier: "historySession")
+        XCTAssertTrue(cards.element(boundBy: 1).waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(identifier: "historyDay").count, 1)
+        XCTAssertTrue(cards.element(boundBy: 0).label.contains("Parcial"))
+        XCTAssertTrue(cards.element(boundBy: 1).label.contains("Completado"))
+        let preview = XCTAttachment(screenshot: app.screenshot())
+        preview.name = "History cards by day"
+        preview.lifetime = .keepAlways
+        add(preview)
+        tap(cards.element(boundBy: 0))
+        XCTAssertTrue(app.staticTexts["Completado parcialmente"].waitForExistence(timeout: 5))
+    }
+
     func testSummaryGroupsMatchingSetsAndRatesExerciseInSpanish() {
         continueAfterFailure = false
         let app = XCUIApplication()
