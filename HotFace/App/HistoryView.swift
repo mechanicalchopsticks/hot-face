@@ -135,7 +135,7 @@ private struct HistorySessionDetail: View {
     }
 }
 
-private struct EquipmentName: View {
+struct EquipmentName: View {
     let equipment: EquipmentDescription
     let gymID: UUID
     var body: some View {

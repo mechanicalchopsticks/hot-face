@@ -115,10 +115,9 @@ final class RoutineEditorUITests: XCTestCase {
             if button("End rest", in: app).exists { press("End rest") }
             press("Complete set")
             for _ in 0..<2 {
-                let menu = button("Rate exercise", in: app)
-                reveal(menu)
-                menu.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.5)).tap()
-                tap(app.buttons["Easy"].firstMatch)
+                let easy = app.buttons["Easy"].firstMatch
+                reveal(easy)
+                tap(easy)
             }
             press("Done")
         }
@@ -429,6 +428,34 @@ final class RoutineEditorUITests: XCTestCase {
         press("Completar serie")
     }
 
+    func testSummaryGroupsMatchingSetsAndRatesExerciseInSpanish() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        createDayWithExercises(in: app, names: ["Sentadilla"], sets: 3, spanish: true)
+        openWorkoutInSpanish(app)
+        press("Completar serie")
+        press("Terminar descanso")
+        press("Completar serie")
+        press("Cerrar")
+        tap(app.navigationBars["Entrenar"].buttons["Más"])
+        press("Finalizar entrenamiento")
+        press("Finalizar entrenamiento")
+        func row(_ title: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        }
+        XCTAssertTrue(row("2 de 3 series").waitForExistence(timeout: 6))
+        XCTAssertTrue(row("Series 1 y 2").label.contains("10"))
+        XCTAssertTrue(row("Serie 3").label.contains("Sin realizar"))
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Grouped workout summary"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        press("Difícil")
+        XCTAssertTrue(row("Esfuerzo, Difícil").waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Fácil"].exists)
+    }
+
     func testUpcomingSetExerciseAndSupersetHeadingsInSpanish() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -525,12 +552,7 @@ final class RoutineEditorUITests: XCTestCase {
             openWorkoutListMenu(in: app)
             press("Finish workout")
             press("Finish workout")
-            let ratingMenu = button("Rate exercise", in: app)
-            XCTAssertTrue(ratingMenu.waitForExistence(timeout: 5))
-            ratingMenu.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.5)).tap()
-            let easy = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Easy'")).firstMatch
-            XCTAssertTrue(easy.waitForExistence(timeout: 5), app.debugDescription)
-            tap(easy)
+            tap(app.buttons["Easy"].firstMatch)
             closeSummary()
         }
         press("Day 1")
