@@ -38,7 +38,9 @@ struct HistoryView: View {
                                 .accessibilityLabel("Progress and records")
                             }
                             NavigationLink {
-                                HistoryNotesView(sessionID: nil)
+                                HistoryNotesView(
+                                    scope: .history(
+                                        Dictionary(uniqueKeysWithValues: history.sessions.map { ($0.id, $0.name) })))
                             } label: {
                                 shortcut("Notes", symbol: "note.text")
                             }
@@ -216,7 +218,7 @@ private struct HistorySessionDetail: View {
             LazyVStack(alignment: .leading, spacing: 14) {
                 SessionHeading(session: session)
                 NavigationLink {
-                    HistoryNotesView(sessionID: session.id)
+                    HistoryNotesView(scope: .session(session))
                 } label: {
                     HStack {
                         Label("Session notes", systemImage: "note.text")
