@@ -428,6 +428,69 @@ final class RoutineEditorUITests: XCTestCase {
         press("Completar serie")
     }
 
+    func testPrescriptionHistoryHighlightsWeightAndRepetitionsInSpanish() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["HOTFACE_UI_TEST_ROUTINE_DATE"] = "2026-11-15T12:00:00Z"
+        func press(_ title: String) { tap(button(title, in: app)) }
+        func reveal(_ element: XCUIElement) {
+            for _ in 0..<5 where !element.isHittable { app.swipeUp() }
+            tap(element)
+        }
+        func setWeight(_ value: String) {
+            reveal(button("Carga habitual", in: app))
+            press(value)
+            tap(app.navigationBars["Carga habitual"].buttons["BackButton"])
+        }
+        func openSavedExercise() {
+            press("Noviembre de 2026")
+            press("Día 1")
+            press("Remo sentado")
+        }
+        func saveEdit() {
+            tap(app.navigationBars["Editar ejercicio"].buttons["BackButton"])
+            tap(app.navigationBars["Editar día"].buttons["BackButton"])
+            if !button("Guardar", in: app).exists { tap(app.navigationBars.buttons["Más"]) }
+            press("Guardar")
+        }
+        createDayWithExercises(in: app, names: ["Remo sentado"], sets: 3, spanish: true)
+        press("Remo sentado")
+        reveal(button("Equipos", in: app))
+        press("Máquina selectora")
+        setWeight("10 kg")
+        tap(app.navigationBars["Editar ejercicio"].buttons["BackButton"])
+        activateDayAndOpenTrain(in: app, spanish: true)
+        press("Rutinas")
+        openSavedExercise()
+        reveal(app.steppers["Repeticiones: 10"].buttons.element(boundBy: 1))
+        saveEdit()
+        openSavedExercise()
+        setWeight("15 kg")
+        saveEdit()
+        press("Historial")
+        press("Cambios de prescripción habitual")
+        let rows = app.descendants(matching: .any).matching(identifier: "prescriptionDifference")
+        XCTAssertTrue(
+            rows.matching(
+                NSPredicate(
+                    format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@", "Peso", "10 kg", "15 kg")
+            ).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            rows.matching(
+                NSPredicate(
+                    format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@", "Repeticiones", "10", "11")
+            ).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["3 series · 11 repeticiones"].exists)
+        XCTAssertTrue(app.staticTexts["3 series · 10 kg"].exists)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Prescription changes in Spanish"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        press("Detalles de la prescripción")
+        XCTAssertTrue(app.staticTexts["Prescripción anterior"].exists)
+        XCTAssertTrue(app.staticTexts["Prescripción nueva"].exists)
+    }
+
     func testNoteCardsShowGeneralAndSessionContext() {
         continueAfterFailure = false
         let app = XCUIApplication()
