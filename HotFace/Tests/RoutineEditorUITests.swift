@@ -91,7 +91,7 @@ final class RoutineEditorUITests: XCTestCase {
         tap(app.navigationBars["Gym"].buttons["BackButton"])
         press("Routines")
         press("Add routine")
-        for count in [4, 3, 2] { tap(app.steppers["Sets: \(count)"].buttons.element(boundBy: 0)) }
+        reduceRoutineSets(to: 1, in: app, spanish: false)
         press("Add day")
         for name in ["Row", "Press"] {
             press("Add exercise")
@@ -194,7 +194,7 @@ final class RoutineEditorUITests: XCTestCase {
         tap(app.navigationBars["Exercise details"].buttons["BackButton"])
         tap(app.navigationBars["Edit exercise"].buttons["BackButton"])
         tap(app.navigationBars["Edit day"].buttons["BackButton"])
-        for count in [4, 3, 2] { tap(app.steppers["Sets: \(count)"].buttons.element(boundBy: 0)) }
+        reduceRoutineSets(to: 1, in: app, spanish: false)
         let activate = button("Save and activate", in: app)
         if !activate.exists { tap(app.navigationBars.buttons["More"]) }
         tap(activate)
@@ -403,7 +403,7 @@ final class RoutineEditorUITests: XCTestCase {
         func press(_ title: String) { tap(button(title, in: app)) }
         createDayWithExercises(in: app, names: ["Row", "Press", "Curl"])
         tap(app.navigationBars["Edit day"].buttons["BackButton"])
-        for count in [4, 3, 2] { tap(app.steppers["Sets: \(count)"].buttons.element(boundBy: 0)) }
+        reduceRoutineSets(to: 1, in: app, spanish: false)
         let activate = button("Save and activate", in: app)
         if !activate.exists { tap(app.navigationBars.buttons["More"]) }
         tap(activate)
@@ -845,9 +845,7 @@ final class RoutineEditorUITests: XCTestCase {
         press(spanish ? "Guardar" : "Save")
         press(spanish ? "Rutinas" : "Routines")
         press(spanish ? "Añadir rutina" : "Add routine")
-        for count in stride(from: 4, to: sets, by: -1) {
-            tap(app.steppers[spanish ? "Series: \(count)" : "Sets: \(count)"].buttons.element(boundBy: 0))
-        }
+        if sets < 4 { reduceRoutineSets(to: sets, in: app, spanish: spanish) }
         press(spanish ? "Añadir día" : "Add day")
         for name in names {
             press(spanish ? "Añadir ejercicio" : "Add exercise")
@@ -905,6 +903,14 @@ final class RoutineEditorUITests: XCTestCase {
             app.navigationBars[spanish ? "Entrenar" : "Train"].waitForExistence(timeout: 5), app.debugDescription)
     }
 
+    private func reduceRoutineSets(to sets: Int, in app: XCUIApplication, spanish: Bool) {
+        tap(app.buttons["routineDefaults"])
+        for _ in sets..<4 {
+            tap(app.steppers["routineSetCount"].buttons.element(boundBy: 0))
+        }
+        tap(app.navigationBars[spanish ? "Series y descansos" : "Sets and rest"].buttons["BackButton"])
+    }
+
     private func openSetSettings(in app: XCUIApplication, spanish: Bool) {
         let link = button(spanish ? "Series y descansos" : "Sets and rest", in: app)
         for _ in 0..<5 where !link.isHittable { app.swipeUp() }
@@ -923,7 +929,7 @@ final class RoutineEditorUITests: XCTestCase {
             tap(app.steppers[count(value)].buttons.element(boundBy: direction > 0 ? 1 : 0))
         }
         let toggle = app.switches[label("Custom set count", "Personalizar número de series")]
-        func switchCustomCount() { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        func switchCustomCount() { tap(toggle.switches.firstMatch) }
         let editExercise = label("Edit exercise", "Editar ejercicio")
         let editDay = label("Edit day", "Editar día")
         let month = label("November 2026", "Noviembre de 2026")
@@ -935,9 +941,18 @@ final class RoutineEditorUITests: XCTestCase {
         press(label("Save", "Guardar"))
         press(label("Routines", "Rutinas"))
         press(label("Add routine", "Añadir rutina"))
-        XCTAssertTrue(app.steppers[count(4)].exists)
-        adjust(1, from: 4)
-        XCTAssertTrue(app.steppers[count(5)].exists)
+        tap(app.buttons["routineDefaults"])
+        let routineSets = app.steppers["routineSetCount"]
+        XCTAssertTrue(routineSets.waitForExistence(timeout: 5), app.debugDescription)
+        tap(routineSets.buttons.element(boundBy: 1))
+        tap(app.buttons.matching(identifier: "durationMinutes").element(boundBy: 0))
+        press("3")
+        tap(app.buttons.matching(identifier: "durationMinutes").element(boundBy: 1))
+        press("4")
+        tap(app.navigationBars[label("Sets and rest", "Series y descansos")].buttons["BackButton"])
+        let defaults = app.buttons["routineDefaults"]
+        XCTAssertTrue(defaults.label.contains("3:45"), defaults.label)
+        XCTAssertTrue(defaults.label.contains("4:15"), defaults.label)
         press(label("Add day", "Añadir día"))
         press(label("Add exercise", "Añadir ejercicio"))
         enter("Squat", in: app.textFields[label("Exercise name", "Nombre del ejercicio")])
@@ -970,8 +985,25 @@ final class RoutineEditorUITests: XCTestCase {
         launch(app, spanish: spanish)
         press(label("Routines", "Rutinas"))
         press(month)
-        XCTAssertTrue(app.steppers[count(5)].exists)
-        adjust(1, from: 5)
+        XCTAssertTrue(defaults.label.contains("3:45"), defaults.label)
+        XCTAssertTrue(defaults.label.contains("4:15"), defaults.label)
+        tap(defaults)
+        tap(app.buttons.matching(identifier: "durationSeconds").element(boundBy: 1))
+        press("20")
+        tap(routineSets.buttons.element(boundBy: 1))
+        let restCapture = XCTAttachment(screenshot: app.screenshot())
+        restCapture.name = "Routine rest controls"
+        restCapture.lifetime = .keepAlways
+        add(restCapture)
+        let settingsBar = app.navigationBars[label("Sets and rest", "Series y descansos")]
+        tap(settingsBar.buttons["BackButton"])
+        XCTAssertTrue(settingsBar.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(defaults.label.contains("3:45"), defaults.label)
+        XCTAssertTrue(defaults.label.contains("4:20"), defaults.label)
+        let summaryCapture = XCTAttachment(screenshot: app.screenshot())
+        summaryCapture.name = "Routine editor summary"
+        summaryCapture.lifetime = .keepAlways
+        add(summaryCapture)
         press(label("Day 1", "Día 1"))
         press("Squat")
         let savedReps = app.steppers[label("Reps: 9", "Repeticiones: 9")]
@@ -1323,6 +1355,7 @@ final class RoutineEditorUITests: XCTestCase {
     private func enter(_ text: String, in field: XCUIElement, replacing existing: String = "") {
         tap(field)
         if !existing.isEmpty {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count))
         }
         field.typeText(text + "\n")
@@ -1360,7 +1393,7 @@ final class RoutineEditorUITests: XCTestCase {
             XCTAssertTrue(element.exists && element.isHittable, app.debugDescription)
         }
         func enable(_ toggle: XCUIElement) {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            tap(toggle.switches.firstMatch)
             XCTAssertEqual(toggle.value as? String, "1")
         }
         func configureSegmentsAndOverrides() {

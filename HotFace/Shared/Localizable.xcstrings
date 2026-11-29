@@ -41,6 +41,16 @@
         }
       }
     },
+    "1 set" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 serie"
+          }
+        }
+      }
+    },
     "%lld exercises" : {
       "localizations" : {
         "es" : {
@@ -3334,6 +3344,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descanso"
+          }
+        }
+      }
+    },
+    "Rests" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descansos"
           }
         }
       }
