@@ -28,41 +28,41 @@ struct RoutinesView: View {
                 } else if let gym {
                     List {
                         Section {
-                            ForEach(routines) { routine in
-                                Button {
-                                    draft = routine
-                                } label: {
-                                    Text(verbatim: routine.plan.name)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .contentShape(Rectangle())
-                                        .foregroundStyle(.primary)
-                                }
-                                .swipeActions(allowsFullSwipe: false) {
-                                    Button("Archive routine", systemImage: "archivebox") {
-                                        archiveCandidate = routine
-                                    }
-                                    .tint(.orange)
-                                    Button("Copy routine", systemImage: "document.on.document") {
-                                        draft = namedCopy(of: routine, locale: locale)
-                                    }
-                                    .tint(.blue)
-                                }
+                            if routines.isEmpty && archived.isEmpty {
+                                ContentUnavailableView("No routines yet", systemImage: "list.bullet.clipboard")
                             }
-                            Button("Add routine", systemImage: "plus") { draft = newRoutine(in: gym.id) }
+                            ForEach(routines) { routine in
+                                editableRow(routine)
+                            }
                         } header: {
-                            Text(verbatim: gym.name)
+                            Label {
+                                Text(verbatim: gym.name)
+                            } icon: {
+                                Image(systemName: "building.2")
+                            }
+                            .font(.subheadline).textCase(nil)
                         }
                         if !archived.isEmpty {
-                            Section("Archived routines") {
+                            Section {
                                 ForEach(archived) { routine in
-                                    LabeledContent {
-                                        Button("Copy routine") { draft = namedCopy(of: routine, locale: locale) }
-                                    } label: {
-                                        Text(verbatim: routine.plan.name)
+                                    HStack(spacing: 12) {
+                                        routineSummary(routine)
+                                        Button("Copy routine", systemImage: "document.on.document") {
+                                            draft = namedCopy(of: routine, locale: locale)
+                                        }
+                                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .accessibilityValue(Text(verbatim: routine.plan.name))
                                     }
                                 }
+                            } header: {
+                                Text("Archived routines").font(.subheadline.weight(.semibold)).textCase(nil)
                             }
                         }
+                    }
+                    .listStyle(.insetGrouped).listSectionSpacing(16)
+                    .toolbar {
+                        Button("Add routine", systemImage: "plus") { draft = newRoutine(in: gym.id) }
                     }
                 } else {
                     ContentUnavailableView(
@@ -104,6 +104,72 @@ struct RoutinesView: View {
                 }
             }
         }
+    }
+
+    private func editableRow(_ routine: ManualRoutine) -> some View {
+        let active = routines.count == 1
+        let background =
+            active
+            ? AnyShapeStyle(Color(red: 0.16, green: 0.30, blue: 0.75).gradient)
+            : AnyShapeStyle(Color(uiColor: .secondarySystemGroupedBackground))
+        return Button {
+            draft = routine
+        } label: {
+            if active { activeCard(routine) } else { routineSummary(routine) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: routine.plan.name))
+        .accessibilityValue(Text(verbatim: routineDescription(routine, active: active)))
+        .listRowBackground(Rectangle().fill(background))
+        .swipeActions(allowsFullSwipe: false) {
+            Button("Archive routine", systemImage: "archivebox") { archiveCandidate = routine }.tint(.orange)
+            Button("Copy routine", systemImage: "document.on.document") {
+                draft = namedCopy(of: routine, locale: locale)
+            }.tint(.blue)
+        }
+    }
+
+    private func totals(_ routine: ManualRoutine) -> String {
+        let days = routine.plan.days.count
+        let exercises = routine.plan.days.reduce(0) { $0 + $1.exercises.count }
+        let dayCount =
+            days == 1 ? String(localized: "1 day", locale: locale) : String(localized: "\(days) days", locale: locale)
+        let exerciseCount =
+            exercises == 1
+            ? String(localized: "1 exercise", locale: locale)
+            : String(localized: "\(exercises) exercises", locale: locale)
+        return "\(dayCount) · \(exerciseCount)"
+    }
+
+    private func routineDescription(_ routine: ManualRoutine, active: Bool) -> String {
+        guard active else { return totals(routine) }
+        return [
+            String(localized: "Active routine", locale: locale), totals(routine),
+            routine.plan.days.map(\.name).joined(separator: ", "),
+        ].joined(separator: ". ")
+    }
+
+    private func routineSummary(_ routine: ManualRoutine) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: routine.plan.name).font(.headline)
+            Text(verbatim: totals(routine)).font(.subheadline).foregroundStyle(.secondary)
+        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+    }
+
+    private func activeCard(_ routine: ManualRoutine) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Active routine", systemImage: "list.bullet.clipboard").font(.subheadline.weight(.semibold))
+                Spacer()
+                Image(systemName: "pencil").accessibilityHidden(true)
+            }.foregroundStyle(.white.opacity(0.9))
+            Text(verbatim: routine.plan.name).font(.title2.bold())
+            Text(verbatim: totals(routine)).font(.subheadline.weight(.medium))
+            Rectangle().fill(.white.opacity(0.32)).frame(height: 1).accessibilityHidden(true)
+            Text(verbatim: routine.plan.days.map(\.name).joined(separator: " · ")).font(.subheadline)
+        }
+        .multilineTextAlignment(.leading).foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6).contentShape(Rectangle())
     }
 
     private func newRoutine(in gymID: UUID) -> ManualRoutine {

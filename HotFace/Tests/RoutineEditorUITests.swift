@@ -1463,7 +1463,23 @@ final class RoutineEditorUITests: XCTestCase {
         app.terminate()
         launch(app, spanish: spanish)
         press(label("Routines", "Rutinas"))
-        press(copyName)
+        let activeCard = button(copyName, in: app)
+        XCTAssertTrue(activeCard.waitForExistence(timeout: 8))
+        let summary = activeCard.value as? String ?? ""
+        for part in [
+            label("Active routine", "Rutina activa"), label("2 days", "2 días"), label("2 exercises", "2 ejercicios"),
+            "Pierna", dayTwo,
+        ] {
+            XCTAssertTrue(summary.contains(part), summary)
+        }
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Active and archived routines"
+        capture.lifetime = .keepAlways
+        add(capture)
+        press(label("Copy routine", "Copiar rutina"))
+        XCTAssertEqual(routineName.value as? String, copyName)
+        press(label("Cancel", "Cancelar"))
+        tap(activeCard)
         XCTAssertEqual(routineName.value as? String, copyName)
     }
 }
