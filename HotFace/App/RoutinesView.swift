@@ -129,22 +129,10 @@ struct RoutinesView: View {
         }
     }
 
-    private func totals(_ routine: ManualRoutine) -> String {
-        let days = routine.plan.days.count
-        let exercises = routine.plan.days.reduce(0) { $0 + $1.exercises.count }
-        let dayCount =
-            days == 1 ? String(localized: "1 day", locale: locale) : String(localized: "\(days) days", locale: locale)
-        let exerciseCount =
-            exercises == 1
-            ? String(localized: "1 exercise", locale: locale)
-            : String(localized: "\(exercises) exercises", locale: locale)
-        return "\(dayCount) · \(exerciseCount)"
-    }
-
     private func routineDescription(_ routine: ManualRoutine, active: Bool) -> String {
-        guard active else { return totals(routine) }
+        guard active else { return routineTotals(routine.plan, locale: locale) }
         return [
-            String(localized: "Active routine", locale: locale), totals(routine),
+            String(localized: "Active routine", locale: locale), routineTotals(routine.plan, locale: locale),
             routine.plan.days.map(\.name).joined(separator: ", "),
         ].joined(separator: ". ")
     }
@@ -152,7 +140,7 @@ struct RoutinesView: View {
     private func routineSummary(_ routine: ManualRoutine) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: routine.plan.name).font(.headline)
-            Text(verbatim: totals(routine)).font(.subheadline).foregroundStyle(.secondary)
+            Text(verbatim: routineTotals(routine.plan, locale: locale)).font(.subheadline).foregroundStyle(.secondary)
         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
 
@@ -164,7 +152,7 @@ struct RoutinesView: View {
                 Image(systemName: "pencil").accessibilityHidden(true)
             }.foregroundStyle(.white.opacity(0.9))
             Text(verbatim: routine.plan.name).font(.title2.bold())
-            Text(verbatim: totals(routine)).font(.subheadline.weight(.medium))
+            Text(verbatim: routineTotals(routine.plan, locale: locale)).font(.subheadline.weight(.medium))
             Rectangle().fill(.white.opacity(0.32)).frame(height: 1).accessibilityHidden(true)
             Text(verbatim: routine.plan.days.map(\.name).joined(separator: " · ")).font(.subheadline)
         }
@@ -202,6 +190,19 @@ struct RoutinesView: View {
     }
 }
 
+private func exerciseCount(_ count: Int, locale: Locale) -> String {
+    count == 1
+        ? String(localized: "1 exercise", locale: locale) : String(localized: "\(count) exercises", locale: locale)
+}
+
+private func routineTotals(_ plan: RoutinePlan, locale: Locale) -> String {
+    let days = plan.days.count
+    let dayCount =
+        days == 1 ? String(localized: "1 day", locale: locale) : String(localized: "\(days) days", locale: locale)
+    let exercises = plan.days.reduce(0) { $0 + $1.exercises.count }
+    return "\(dayCount) · \(exerciseCount(exercises, locale: locale))"
+}
+
 private func namedCopy(of routine: ManualRoutine, locale: Locale) -> ManualRoutine {
     var copy = routine.copy()
     copy.plan.name = String(localized: LocalizedStringResource("Copy of \(routine.plan.name)", locale: locale))
@@ -209,6 +210,7 @@ private func namedCopy(of routine: ManualRoutine, locale: Locale) -> ManualRouti
 }
 
 private enum EditorRoute: Hashable {
+    case defaults
     case day(UUID)
     case exercise(day: UUID, exercise: UUID)
 }
@@ -221,6 +223,8 @@ private struct RoutineEditor: View {
     let templates: [ManualRoutine]
     let activates: Bool
     @State private var openSessionID: UUID?
+    @FocusState private var editingName: Bool
+    @State private var daysEditMode: EditMode = .inactive
     @State private var path: [EditorRoute] = []
     @State private var history: GymLoadHistory?
     @State private var historyFailed = false
@@ -229,6 +233,28 @@ private struct RoutineEditor: View {
     var body: some View {
         NavigationStack(path: $path) {
             Form {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Routine name")
+                            Spacer()
+                            Button {
+                                editingName = true
+                            } label: {
+                                Image(systemName: "pencil").frame(minWidth: 44, minHeight: 44)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Routine name")
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        TextField("Routine name", text: $draft.plan.name)
+                            .focused($editingName)
+                            .font(.title.bold()).tint(.white).submitLabel(.done)
+                        Text(verbatim: routineTotals(draft.plan, locale: locale)).font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(.white).padding(.vertical, 6)
+                    .listRowBackground(Rectangle().fill(Color(red: 0.16, green: 0.30, blue: 0.75).gradient))
+                }
                 if draft.revision == 0 && draft.plan.days.isEmpty && !templates.isEmpty {
                     Menu("Copy from routine") {
                         ForEach(templates) { routine in
@@ -240,11 +266,14 @@ private struct RoutineEditor: View {
                         }
                     }
                 }
-                TextField("Routine name", text: $draft.plan.name)
-                Section("Days") {
+                Section {
                     ForEach(draft.plan.days) { day in
                         NavigationLink(value: EditorRoute.day(day.id)) {
-                            if day.name.isEmpty { Text("Unnamed day") } else { Text(verbatim: day.name) }
+                            LabeledContent {
+                                Text(verbatim: exerciseCount(day.exercises.count, locale: locale)).font(.subheadline)
+                            } label: {
+                                if day.name.isEmpty { Text("Unnamed day") } else { Text(verbatim: day.name) }
+                            }
                         }
                     }
                     .onMove { draft.plan.days.move(fromOffsets: $0, toOffset: $1) }
@@ -256,13 +285,35 @@ private struct RoutineEditor: View {
                         draft.plan.days.append(day)
                         path.append(.day(day.id))
                     }
+                } header: {
+                    HStack {
+                        Text("Days")
+                        Spacer()
+                        if !draft.plan.days.isEmpty { EditButton() }
+                    }
                 }
                 Section("Routine defaults") {
-                    Stepper("Sets: \(draft.plan.defaultSets)", value: $draft.plan.defaultSets, in: 1...Int.max)
-                    RestStepper(title: "Between sets", seconds: $draft.plan.restBetweenSets)
-                    RestStepper(title: "Between exercises", seconds: $draft.plan.restBetweenExercises)
+                    NavigationLink(value: EditorRoute.defaults) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 4) {
+                                if draft.plan.defaultSets == 1 {
+                                    Text("1 set").font(.headline)
+                                } else {
+                                    Text("\(draft.plan.defaultSets) sets").font(.headline)
+                                }
+                                LabeledContent("Between sets", value: formattedRest(draft.plan.restBetweenSets))
+                                LabeledContent(
+                                    "Between exercises", value: formattedRest(draft.plan.restBetweenExercises))
+                            }
+                            .font(.subheadline).monospacedDigit()
+                        } icon: {
+                            Image(systemName: "slider.horizontal.3")
+                        }.labelStyle(ExerciseEditorLabelStyle())
+                    }.accessibilityIdentifier("routineDefaults")
                 }
             }
+            .listSectionSpacing(16)
+            .environment(\.editMode, $daysEditMode)
             .task {
                 guard draft.revision == 0 else { return }
                 do { history = try TrainingStorage.openStore().loadHistory(in: gym.id) } catch { historyFailed = true }
@@ -272,13 +323,14 @@ private struct RoutineEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) { EditButton() }
                 ToolbarItem(placement: .confirmationAction) {
                     if activates { Button("Save and activate", action: save) } else { Button("Save", action: save) }
                 }
             }
             .navigationDestination(for: EditorRoute.self) { route in
                 switch route {
+                case .defaults:
+                    defaultsEditor
                 case .day(let id):
                     if let day = $draft.plan.days.first(where: { $0.wrappedValue.id == id }) {
                         dayEditor(day)
@@ -302,6 +354,42 @@ private struct RoutineEditor: View {
                 if let errorMessage { Text(errorMessage) }
             }
         }
+    }
+
+    private func formattedRest(_ seconds: TimeInterval) -> String {
+        if let whole = Int(exactly: seconds) {
+            return TrainingDisplayFormat.duration(seconds: whole, locale: locale)
+        }
+        return String(localized: "\(seconds.formatted(.number.locale(locale))) s", locale: locale)
+    }
+
+    private var defaultsEditor: some View {
+        Form {
+            Section {
+                Stepper(value: $draft.plan.defaultSets, in: 1...Int.max) {
+                    LabeledContent {
+                        Text(draft.plan.defaultSets, format: .number).monospacedDigit()
+                    } label: {
+                        Label("Sets", systemImage: "square.stack").labelStyle(ExerciseEditorLabelStyle())
+                    }
+                }
+                .accessibilityIdentifier("routineSetCount")
+            } header: {
+                Text(verbatim: draft.plan.name).textCase(nil)
+            }
+            Section("Rests") {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "timer").accessibilityHidden(true)
+                    RestStepper(title: "Between sets", seconds: $draft.plan.restBetweenSets)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "hourglass").accessibilityHidden(true)
+                    RestStepper(title: "Between exercises", seconds: $draft.plan.restBetweenExercises)
+                }
+            }
+        }
+        .navigationTitle("Sets and rest")
+        .navigationBarTitleDisplayMode(.large)
     }
 
     private func dayEditor(_ day: Binding<RoutineDay>) -> some View {
