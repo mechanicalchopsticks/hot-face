@@ -98,20 +98,8 @@ private struct ActiveRoutineView: View {
                         reload()
                     }
                 } else if let active, let cycle {
-                    List {
-                        Section {
-                            ForEach(cycle.availableDayIDs, id: \.self) { id in
-                                if let day = active.plan.days.first(where: { $0.id == id }) {
-                                    Button {
-                                        start(day: day, routine: active, cycle: cycle)
-                                    } label: {
-                                        Text(verbatim: day.name)
-                                    }
-                                }
-                            }
-                        } header: {
-                            Text(verbatim: active.plan.name)
-                        }
+                    CycleDayList(routine: active, cycle: cycle) { day in
+                        start(day: day, routine: active, cycle: cycle)
                     }
                 } else {
                     EmptySectionContent(
@@ -350,6 +338,108 @@ private struct WorkoutEditDestination: View {
 private let workoutListBlue = Color(red: 0.16, green: 0.30, blue: 0.75)
 private let workoutListGreen = Color(red: 0.12, green: 0.44, blue: 0.31)
 
+private struct TrainingProgressMarks: View {
+    let completed: Int
+    let total: Int
+
+    var body: some View {
+        Group {
+            if total <= 8 {
+                HStack(spacing: 3) {
+                    ForEach(0..<total, id: \.self) { index in
+                        Capsule().fill(index < completed ? workoutListGreen : Color.secondary.opacity(0.22))
+                            .frame(width: 11, height: 4)
+                    }
+                }
+            } else {
+                ProgressView(value: Double(completed), total: Double(total)).tint(workoutListGreen).frame(width: 64)
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
+private struct CycleDayList: View {
+    let routine: ManualRoutine
+    let cycle: RoutineCycle
+    let start: (RoutineDay) -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let byID = Dictionary(uniqueKeysWithValues: routine.plan.days.map { ($0.id, $0) })
+        let skipped = Set(cycle.skippedDayIDs)
+        let days = cycle.orderedDayIDs.filter { !skipped.contains($0) }.compactMap { byID[$0] }
+        let completed = Set(cycle.completedDayIDs).intersection(days.map(\.id))
+        let next = cycle.availableDayIDs.first
+        return List {
+            Section {
+                ForEach(days) { day in
+                    let done = completed.contains(day.id)
+                    let upcoming = day.id == next
+                    let label = HStack(spacing: 12) {
+                        Group {
+                            if done {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(colorScheme == .dark ? Color.green : workoutListGreen)
+                            } else if upcoming {
+                                Image(systemName: "play.circle.fill")
+                                    .foregroundStyle(colorScheme == .dark ? Color.cyan : workoutListBlue)
+                            } else {
+                                Image(systemName: "circle").foregroundStyle(.secondary.opacity(0.48))
+                            }
+                        }.font(.system(size: 20)).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(verbatim: day.name).font(.body.weight(upcoming ? .bold : .medium))
+                                .foregroundStyle(done ? .secondary : .primary)
+                            Group {
+                                if day.exercises.count == 1 {
+                                    Text("1 exercise")
+                                } else {
+                                    Text("\(day.exercises.count) exercises")
+                                }
+                            }.font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if !done {
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
+                    }.frame(minHeight: 44).contentShape(Rectangle())
+                    Group {
+                        if done {
+                            label.accessibilityElement(children: .combine)
+                                .accessibilityValue("Completed")
+                                .accessibilityIdentifier("completedCycleDay")
+                        } else {
+                            Button {
+                                start(day)
+                            } label: {
+                                label
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityValue(upcoming ? Text("Next") : Text(verbatim: ""))
+                        }
+                    }
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                }
+            } header: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: routine.plan.name).font(.largeTitle.bold()).foregroundStyle(Color(uiColor: .label))
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 8) {
+                        TrainingProgressMarks(completed: completed.count, total: days.count)
+                        if days.count == 1 {
+                            Text("\(completed.count) of 1 day completed")
+                        } else {
+                            Text("\(completed.count) of \(days.count) days completed")
+                        }
+                    }.font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel))
+                }.textCase(nil)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 0))
+            }
+        }.listStyle(.insetGrouped).contentMargins(.top, 6, for: .scrollContent)
+    }
+}
+
 private struct SessionExerciseRows: View {
     @Environment(\.editMode) private var editMode
     @Environment(\.locale) private var locale
@@ -374,19 +464,7 @@ private struct SessionExerciseRows: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: day.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 8) {
-                    if day.exercises.count <= 8 {
-                        HStack(spacing: 3) {
-                            ForEach(day.exercises.indices, id: \.self) { index in
-                                Capsule().fill(
-                                    index < completed.count ? workoutListGreen : Color.secondary.opacity(0.22)
-                                )
-                                .frame(width: 11, height: 4)
-                            }
-                        }.accessibilityHidden(true)
-                    } else {
-                        ProgressView(value: Double(completed.count), total: Double(day.exercises.count))
-                            .tint(workoutListGreen).frame(width: 64).accessibilityHidden(true)
-                    }
+                    TrainingProgressMarks(completed: completed.count, total: day.exercises.count)
                     if day.exercises.count == 1 {
                         Text("\(completed.count) of 1 exercise completed")
                     } else {

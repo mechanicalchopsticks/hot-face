@@ -252,6 +252,50 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Curl"].waitForExistence(timeout: 5))
     }
 
+    func testCompletedDayStaysInCycleOrderUntilTheNextCycle() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        func finish(_ day: String) {
+            press(day)
+            tap(app.navigationBars["Entrenar"].buttons["Más"])
+            press("Finalizar entrenamiento")
+            press("Finalizar entrenamiento")
+            let summary = app.navigationBars["Resumen del entrenamiento"]
+            let done = summary.buttons["Listo"]
+            XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 8))
+            done.tap()
+            XCTAssertTrue(summary.waitForNonExistence(timeout: 8))
+        }
+
+        createDayWithExercises(in: app, names: ["Sentadilla"], spanish: true)
+        tap(app.navigationBars["Editar día"].buttons["BackButton"])
+        press("Añadir día")
+        press("Añadir ejercicio")
+        enter("Remo", in: app.textFields["Nombre del ejercicio"])
+        tap(app.navigationBars["Editar ejercicio"].buttons["BackButton"])
+        activateDayAndOpenTrain(in: app, spanish: true)
+        let first = button("Día 1", in: app)
+        let second = button("Día 2", in: app)
+        finish("Día 2")
+        let completed = app.descendants(matching: .any).matching(identifier: "completedCycleDay").firstMatch
+        XCTAssertTrue(completed.waitForExistence(timeout: 8))
+        XCTAssertTrue(completed.label.contains("Día 2"))
+        XCTAssertFalse(second.exists)
+        XCTAssertTrue(first.isEnabled)
+        XCTAssertLessThan(first.frame.minY, completed.frame.minY)
+        XCTAssertTrue(app.staticTexts["1 de 2 días completados"].exists)
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = "Cycle day selection"
+        capture.lifetime = .keepAlways
+        add(capture)
+        finish("Día 1")
+        XCTAssertTrue(first.waitForExistence(timeout: 8))
+        XCTAssertTrue(first.isEnabled)
+        XCTAssertTrue(second.isEnabled)
+        XCTAssertTrue(app.staticTexts["0 de 2 días completados"].exists)
+    }
+
     func testDayOpensListAndSkippedExerciseCanBeRestored() {
         continueAfterFailure = false
         let app = XCUIApplication()

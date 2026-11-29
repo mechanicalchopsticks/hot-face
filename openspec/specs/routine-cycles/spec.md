@@ -126,6 +126,11 @@ The routine editor SHALL offer a default set count alongside the rest settings. 
 ### Requirement: Cycles independent of calendar dates
 The app SHALL complete a cycle once all days have been completed or skipped and make all days available again at the start of the next cycle.
 
+#### Scenario: Select a day during a cycle
+- **WHEN** a user opens Train with an active routine and no open workout
+- **THEN** completed days remain visible in cycle order with a checkmark and cannot be started again in that cycle
+- **AND** the first available day is highlighted and any available day can be started
+
 #### Scenario: Skip a day
 - **WHEN** the user skips one day and finishes the others on different dates
 - **THEN** the cycle ends and the skipped day is available again in the next cycle
