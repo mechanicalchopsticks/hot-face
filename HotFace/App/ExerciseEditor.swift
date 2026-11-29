@@ -22,6 +22,7 @@ struct ExerciseEditor: View {
     let defaults: RoutinePlan
     let history: GymLoadHistory?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var editingName: Bool
     @State private var creatingGroup = false
     @State private var groupName = ""
@@ -47,9 +48,11 @@ struct ExerciseEditor: View {
             Section {
                 Toggle("Per side", isOn: $exercise.perSide)
                     .listRowInsets(EdgeInsets(top: 6, leading: 15, bottom: 6, trailing: 15))
+                    .listRowSeparator(.hidden, edges: .bottom)
                 ForEach(exercise.segments.indices, id: \.self) { index in
                     segmentRow(index)
-                        .listRowInsets(EdgeInsets(top: 13, leading: 14, bottom: 4, trailing: 14))
+                        .listRowInsets(EdgeInsets(top: 12, leading: 15, bottom: 12, trailing: 15))
+                        .listRowSeparator(.hidden)
                 }
                 .onDelete { exercise.segments.remove(atOffsets: $0) }
                 .onMove { exercise.segments.move(fromOffsets: $0, toOffset: $1) }
@@ -57,6 +60,7 @@ struct ExerciseEditor: View {
                     exercise.segments.append(exercise.segments.last ?? .repetitions(8))
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 15, bottom: 0, trailing: 15))
+                .listRowSeparator(.hidden, edges: .top)
                 .frame(minHeight: 44)
             } header: {
                 Label("Segments in each set", systemImage: "repeat")
@@ -252,7 +256,7 @@ struct ExerciseEditor: View {
         Binding(get: { value.wrappedValue ?? "" }, set: { value.wrappedValue = $0.isEmpty ? nil : $0 })
     }
 
-    private enum SegmentKind {
+    private enum SegmentKind: String, CaseIterable {
         case repetitions, seconds, toFailure
 
         func segment(quantity: Int?) -> ExerciseSegment {
@@ -278,37 +282,69 @@ struct ExerciseEditor: View {
             kind = .toFailure
             quantity = nil
         }
-        return VStack(alignment: .leading, spacing: 6) {
-            Picker(
-                "Segment type",
-                selection: Binding(
-                    get: { kind },
-                    set: { exercise.segments[index] = $0.segment(quantity: quantity) })
-            ) {
-                Text("Repetitions").tag(SegmentKind.repetitions)
-                Text("Seconds").tag(SegmentKind.seconds)
-                Text(TrainingDisplayFormat.toFailure(locale: locale)).tag(SegmentKind.toFailure)
-            }.pickerStyle(.segmented)
+        return VStack(alignment: .leading, spacing: 10) {
+            segmentSelector(selection: kind) { newKind in
+                exercise.segments[index] = newKind.segment(quantity: quantity)
+            }
             if let quantity, kind == .seconds {
                 DurationPicker(
                     "Duration", seconds: Binding(get: { quantity }, set: { exercise.segments[index] = .seconds($0) }),
                     range: 1...3600)
             } else if let quantity {
-                HStack {
+                VStack(alignment: .leading) {
                     Text("Repetitions").accessibilityHidden(true)
-                    Spacer()
-                    Text(quantity, format: .number).fontWeight(.semibold).monospacedDigit().accessibilityHidden(true)
-                    Stepper(
-                        "Reps: \(quantity)",
-                        value: Binding(
-                            get: { quantity },
-                            set: { exercise.segments[index] = kind.segment(quantity: $0) }),
-                        in: 1...Int.max
-                    ).labelsHidden()
+                    HStack {
+                        Text(quantity, format: .number).fontWeight(.semibold).monospacedDigit().accessibilityHidden(
+                            true)
+                        Spacer()
+                        Stepper(
+                            "Reps: \(quantity)",
+                            value: Binding(
+                                get: { quantity },
+                                set: { exercise.segments[index] = .repetitions($0) }),
+                            in: 1...Int.max
+                        ).labelsHidden()
+                    }
                 }
-                .frame(minHeight: 46)
             }
         }
+    }
+
+    private func segmentSelector(selection: SegmentKind, select: @escaping (SegmentKind) -> Void) -> some View {
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
+            ForEach(SegmentKind.allCases, id: \.self) { kind in
+                Button {
+                    if selection != kind { select(kind) }
+                } label: {
+                    Group {
+                        switch kind {
+                        case .repetitions: Text("Repetitions")
+                        case .seconds: Text("Seconds")
+                        case .toFailure: Text(TrainingDisplayFormat.toFailure(locale: locale))
+                        }
+                    }
+                    .font(.subheadline.weight(selection == kind ? .semibold : .regular))
+                    .foregroundStyle(selection == kind ? Color.accentColor : Color.primary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(
+                        selection == kind ? Color(uiColor: .tertiarySystemBackground) : .clear,
+                        in: .rect(cornerRadius: 9)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == kind ? .isSelected : [])
+                .accessibilityIdentifier("segmentType.\(kind.rawValue)")
+            }
+        }
+        .padding(3)
+        .background(Color(uiColor: .tertiarySystemFill), in: .rect(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Segment type")
     }
 }
 

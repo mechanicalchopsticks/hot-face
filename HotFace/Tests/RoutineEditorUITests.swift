@@ -306,7 +306,7 @@ final class RoutineEditorUITests: XCTestCase {
         createDayWithExercises(in: app, names: ["Bridge"])
         press("Bridge")
         press("Add segment")
-        tap(app.segmentedControls.buttons.matching(identifier: "Seconds").element(boundBy: 1))
+        tap(app.buttons.matching(identifier: "segmentType.seconds").element(boundBy: 1))
         tap(app.navigationBars["Edit exercise"].buttons["BackButton"])
         activateDayAndOpenTrain(in: app)
         press("Day 1")
@@ -949,9 +949,10 @@ final class RoutineEditorUITests: XCTestCase {
         app.launchEnvironment["HOTFACE_UI_TEST_ROUTINE_DATE"] = "2026-11-15T12:00:00Z"
         func press(_ title: String) { tap(button(title, in: app)) }
         func failureOption(spanish: Bool) -> XCUIElement {
-            let option = app.segmentedControls.buttons[spanish ? "Fallo" : "To failure"]
+            let option = app.buttons["segmentType.toFailure"]
             for _ in 0..<4 where !option.exists || !option.isHittable { app.swipeUp() }
             XCTAssertTrue(option.waitForExistence(timeout: 5))
+            XCTAssertEqual(option.label, spanish ? "Fallo" : "To failure")
             return option
         }
 
@@ -966,9 +967,16 @@ final class RoutineEditorUITests: XCTestCase {
         press("Add exercise")
         enter("Push-up", in: app.textFields["Exercise name"])
         let option = failureOption(spanish: false)
+        tap(app.buttons["segmentType.seconds"])
+        XCTAssertTrue(app.buttons["durationSeconds"].exists)
+        tap(app.buttons["segmentType.repetitions"])
+        XCTAssertTrue(app.steppers["Reps: 10"].exists)
+        XCTAssertFalse(app.buttons["durationSeconds"].exists)
+        tap(app.buttons["segmentType.seconds"])
         tap(option)
         XCTAssertTrue(option.isSelected)
-        XCTAssertFalse(app.staticTexts["Reps: 10"].exists)
+        XCTAssertFalse(app.steppers["Reps: 10"].exists)
+        XCTAssertFalse(app.buttons["durationSeconds"].exists)
         tap(app.navigationBars["Edit exercise"].buttons["BackButton"])
         tap(app.navigationBars["Edit day"].buttons["BackButton"])
         let activate = button("Save and activate", in: app)
@@ -980,7 +988,7 @@ final class RoutineEditorUITests: XCTestCase {
             press("Day 1")
             press("Push-up")
             XCTAssertTrue(failureOption(spanish: spanish).isSelected)
-            XCTAssertFalse(app.staticTexts[spanish ? "Repeticiones: 10" : "Reps: 10"].exists)
+            XCTAssertFalse(app.steppers[spanish ? "Repeticiones: 10" : "Reps: 10"].exists)
         }
 
         verifySavedFailure(spanish: false)
@@ -988,6 +996,20 @@ final class RoutineEditorUITests: XCTestCase {
         launch(app, spanish: true)
         press("Rutinas")
         verifySavedFailure(spanish: true)
+
+        let perSide = app.switches["Por lado"]
+        let seconds = app.buttons["segmentType.seconds"]
+        let gap = seconds.frame.minY - perSide.frame.maxY
+        for kind in ["seconds", "toFailure", "repetitions"] {
+            let option = app.buttons["segmentType.\(kind)"]
+            tap(option)
+            XCTAssertTrue(option.isSelected)
+            XCTAssertEqual(option.frame.minY - perSide.frame.maxY, gap, accuracy: 1)
+            let capture = XCTAttachment(screenshot: app.screenshot())
+            capture.name = "Segment-\(kind)"
+            capture.lifetime = .keepAlways
+            add(capture)
+        }
     }
 
     func testTrainCompletesSavedSetToFailureWithOneTap() {
@@ -1026,8 +1048,8 @@ final class RoutineEditorUITests: XCTestCase {
         instructions.typeText("Slow lowering")
         enter("A7", in: app.textFields["Station (optional)"])
         tap(app.navigationBars["Exercise details"].buttons["BackButton"])
-        reveal(app.segmentedControls.buttons["To failure"])
-        tap(app.segmentedControls.buttons["To failure"])
+        reveal(app.buttons["segmentType.toFailure"])
+        tap(app.buttons["segmentType.toFailure"])
         reveal(button("Equipment", in: app))
         press("Equipment")
         reveal(button("Bodyweight", in: app))
@@ -1108,7 +1130,7 @@ final class RoutineEditorUITests: XCTestCase {
         press("Add day")
         press("Add exercise")
         enter("Plank", in: app.textFields["Exercise name"])
-        let seconds = app.segmentedControls.buttons["Seconds"]
+        let seconds = app.buttons["segmentType.seconds"]
         for _ in 0..<5 where !seconds.isHittable { app.swipeUp() }
         tap(seconds)
         tap(app.navigationBars["Edit exercise"].buttons["BackButton"])
@@ -1177,7 +1199,7 @@ final class RoutineEditorUITests: XCTestCase {
         let perSide = app.switches["Per side"]
         reveal(perSide)
         perSide.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        let seconds = app.segmentedControls.buttons["Seconds"]
+        let seconds = app.buttons["segmentType.seconds"]
         reveal(seconds)
         tap(seconds)
         let add = button("Add segment", in: app)
@@ -1314,7 +1336,7 @@ final class RoutineEditorUITests: XCTestCase {
             enable(perSide)
             reveal(addSegment)
             tap(addSegment)
-            XCTAssertEqual(app.segmentedControls.count, 2)
+            XCTAssertEqual(app.buttons.matching(identifier: "segmentType.repetitions").count, 2)
             XCTAssertEqual(app.switches.matching(identifier: label("Per side", "Por lado")).count, 1)
         }
         func finishDay(_ exercise: String) {
@@ -1364,7 +1386,7 @@ final class RoutineEditorUITests: XCTestCase {
         for _ in 0..<4 where !perSide.isHittable { app.swipeDown() }
         XCTAssertEqual(perSide.value as? String, "1")
         reveal(addSegment)
-        XCTAssertEqual(app.segmentedControls.count, 2)
+        XCTAssertEqual(app.buttons.matching(identifier: "segmentType.repetitions").count, 2)
         tap(app.navigationBars[editExercise].buttons["BackButton"])
         tap(app.navigationBars[editDay].buttons["BackButton"])
         let mixedCaseName = "fuerza A con un nombre de rutina bastante largo"
