@@ -511,6 +511,13 @@ final class RoutineEditorUITests: XCTestCase {
         add(progress)
         tap(card)
         XCTAssertTrue(app.navigationBars["Sentadilla"].waitForExistence(timeout: 5))
+        let run = app.descendants(matching: .any).matching(identifier: "progressSetRun").firstMatch
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        XCTAssertTrue(run.label.contains("2 series") && run.label.contains("10"), run.label)
+        let groupedProgress = XCTAttachment(screenshot: app.screenshot())
+        groupedProgress.name = "Grouped progress detail"
+        groupedProgress.lifetime = .keepAlways
+        add(groupedProgress)
         tap(app.navigationBars["Sentadilla"].buttons["BackButton"])
         tap(app.navigationBars["Progreso y récords"].buttons["BackButton"])
         tap(session)

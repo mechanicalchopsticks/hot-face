@@ -361,7 +361,7 @@ private struct ExerciseProgressCard: View {
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary).accessibilityHidden(true)
             }
-            context
+            ProgressContext(group: group)
                 .font(.subheadline).foregroundStyle(.secondary)
             featuredRecord.padding(.top, 4)
         }
@@ -369,23 +369,6 @@ private struct ExerciseProgressCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 17))
         .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private var context: some View {
-        let id = group.id
-        let gym = Text(verbatim: group.gymName)
-        let parts: [Text] = [
-            group.equipment.map { EquipmentName(equipment: $0, gymID: id.gymID).text },
-            id.variant.map { Text(verbatim: $0) },
-            id.station.map { Text(verbatim: $0) },
-            id.representation.map { Text($0.title) },
-            id.perSide ? Text("Per side") : nil,
-        ].compactMap { $0 }
-        parts.reduce(gym) { Text("\($0) · \($1)") }
-        if let band = id.bandColor { BandColorLabel(color: band) }
-        if let count = id.implementCount, count > 1 {
-            LabeledContent("Dumbbells used", value: count.formatted(.number.locale(locale)))
-        }
     }
 
     @ViewBuilder private var featuredRecord: some View {
@@ -429,36 +412,142 @@ private struct ExerciseProgressCard: View {
     }
 }
 
+private struct ProgressContext: View {
+    let group: ExerciseProgress
+    @Environment(\.locale) private var locale
+    var body: some View {
+        let id = group.id
+        let gym = Text(verbatim: group.gymName)
+        let parts: [Text] = [
+            group.equipment.map { EquipmentName(equipment: $0, gymID: id.gymID).text },
+            id.variant.map { Text(verbatim: $0) },
+            id.station.map { Text(verbatim: $0) },
+            id.representation.map { Text($0.title) },
+            id.perSide ? Text("Per side") : nil,
+        ].compactMap { $0 }
+        parts.reduce(gym) { Text("\($0) · \($1)") }
+        if let band = id.bandColor { BandColorLabel(color: band) }
+        if let count = id.implementCount, count > 1 {
+            LabeledContent("Dumbbells used", value: count.formatted(.number.locale(locale)))
+        }
+    }
+}
+
 private struct ExerciseProgressDetail: View {
     let group: ExerciseProgress
     @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        List {
-            Section("Personal records") {
-                if let load = group.heaviestLoad {
-                    LabeledContent("Heaviest load", value: TrainingDisplayFormat.load(load, locale: locale))
-                }
-                if let reps = group.mostRepetitions {
-                    LabeledContent("Most repetitions", value: reps.formatted())
-                }
-                if let seconds = group.longestHold {
-                    LabeledContent(
-                        "Longest hold", value: TrainingDisplayFormat.duration(seconds: seconds, locale: locale))
-                }
-                if group.heaviestLoad == nil && group.mostRepetitions == nil && group.longestHold == nil {
-                    Text("No measured record")
-                }
-            }
-            Section("Performed sets") {
-                ForEach(group.sets) { set in
-                    VStack(alignment: .leading) {
-                        Text(set.performedAt, style: .date).font(.caption)
-                        RecordedSetView(set: set)
+        var localCalendar = calendar
+        localCalendar.timeZone = timeZone
+        let days = group.days(in: localCalendar)
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ProgressContext(group: group).font(.subheadline).foregroundStyle(.secondary)
+                Text("Personal records").font(.headline).padding(.top, 8)
+                records
+                Text("Performed sets").font(.headline).padding(.top, 8)
+                ForEach(days) { day in
+                    VStack(alignment: .leading, spacing: 8) {
+                        let dateFormat = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+                        let currentYear = localCalendar.isDate(day.date, equalTo: .now, toGranularity: .year)
+                        Text(day.date, format: currentYear ? dateFormat : dateFormat.year())
+                            .font(.headline).accessibilityAddTraits(.isHeader)
+                        ForEach(day.exercises) { exercise in
+                            if day.exercises.count > 1 {
+                                Text(exercise.startedAt, style: .time).font(.caption).foregroundStyle(.secondary)
+                            }
+                            ForEach(exercise.runs) { run in
+                                if run.id != exercise.runs.first?.id { Divider() }
+                                runRow(run, isOnlyRun: exercise.runs.count == 1)
+                            }
+                        }
                     }
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 17))
+                }
+            }.padding(.horizontal, 16).padding(.vertical, 10)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(Text(verbatim: group.id.name))
+    }
+
+    @ViewBuilder private var records: some View {
+        let load = group.heaviestLoad
+        let reps = group.mostRepetitions
+        let hold = group.longestHold
+        if load == nil && reps == nil && hold == nil {
+            Text("No measured record").font(.subheadline).foregroundStyle(.secondary)
+        } else {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 145), spacing: 8)],
+                spacing: 8
+            ) {
+                if let load {
+                    tile(
+                        "Heaviest load", "scalemass", value: load.amount.formatted(.number.locale(locale)),
+                        unit: Text(verbatim: load.unit.rawValue))
+                }
+                if let reps {
+                    tile(
+                        "Most repetitions", "repeat", value: reps.formatted(.number.locale(locale)), unit: Text("reps"))
+                }
+                if let hold {
+                    tile(
+                        "Longest hold", "timer", value: hold.formatted(.number.locale(locale)),
+                        unit: Text(verbatim: UnitDuration.seconds.symbol))
                 }
             }
-        }.navigationTitle(Text(verbatim: group.id.name))
+        }
+    }
+
+    private func tile(_ title: LocalizedStringKey, _ symbol: String, value: String, unit: Text) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(title, systemImage: symbol).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(verbatim: value).font(.largeTitle.bold()).monospacedDigit()
+                unit.font(.subheadline.weight(.semibold))
+            }.foregroundStyle(.tint)
+        }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.tint.opacity(0.08), in: .rect(cornerRadius: 14))
+            .accessibilityElement(children: .combine)
+    }
+
+    private func runRow(_ run: ExerciseProgress.SetRun, isOnlyRun: Bool) -> some View {
+        let first = run.first
+        let label: Text
+        if first.number == run.lastNumber {
+            label = Text("Set \(first.number)")
+        } else if isOnlyRun && first.number == 1 {
+            label = Text("\(run.lastNumber) sets")
+        } else {
+            label = Text("Sets \(first.number)–\(run.lastNumber)")
+        }
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
+            Label {
+                label.foregroundStyle(.secondary)
+            } icon: {
+                Image(systemName: first.performance.isPartial ? "circle.lefthalf.filled" : "checkmark.circle")
+                    .foregroundStyle(.tint)
+            }
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 3) }
+            if let load = first.performance.load {
+                Text(verbatim: TrainingDisplayFormat.load(load, locale: locale)).fontWeight(.semibold)
+            }
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
+                SummarySegments(performance: first.performance, showsIcons: false)
+            }
+        }.font(.subheadline).padding(.vertical, 3)
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(first.performance.isPartial ? Text("Partially completed") : Text("Completed"))
+            .accessibilityIdentifier("progressSetRun")
     }
 }
 

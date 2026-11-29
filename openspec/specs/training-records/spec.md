@@ -36,6 +36,11 @@ The app SHALL show complete and partial sessions, performed sets and values, ski
 ### Requirement: Progress and personal records
 The app SHALL let users review progress and personal records with explicit load units and gym and equipment context.
 
+#### Scenario: Review repeated sets in exercise progress
+- **WHEN** a user opens an exercise’s progress detail
+- **THEN** personal records appear above the sets grouped by local performance date, newest date first
+- **AND** consecutive numbered sets from the same workout and exercise with identical recorded performances share a row, while changes in load, segments, side results or completion status start a new row
+
 #### Scenario: Compare recorded loads
 - **WHEN** a user reviews records made with different gyms or equipment
 - **THEN** the app keeps those contexts distinct and displays the recorded units

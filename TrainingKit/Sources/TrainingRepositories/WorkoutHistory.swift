@@ -52,6 +52,52 @@ public struct ExerciseProgress: Identifiable, Sendable {
     }
 }
 
+extension ExerciseProgress {
+    public struct SetRun: Identifiable, Sendable {
+        public let first: WorkoutSummary.RecordedSet
+        public fileprivate(set) var lastNumber: Int
+        public var id: UUID { first.id }
+    }
+
+    public struct PerformedExercise: Identifiable, Sendable {
+        public let startedAt: Date
+        public let runs: [SetRun]
+        public var id: UUID { runs[0].id }
+    }
+
+    public struct Day: Identifiable, Sendable {
+        public let date: Date
+        public let exercises: [PerformedExercise]
+        public var id: Date { date }
+    }
+
+    public func days(in calendar: Calendar) -> [Day] {
+        struct Source: Hashable {
+            let session: UUID
+            let exercise: UUID
+        }
+        let days = Dictionary(grouping: sets) { calendar.startOfDay(for: $0.performedAt) }
+        return days.map { date, records in
+            let sources = Dictionary(grouping: records) { Source(session: $0.sessionID, exercise: $0.exerciseID) }
+            let exercises = sources.values.map { records in
+                let ordered = records.sorted { ($0.number, $0.id) < ($1.number, $1.id) }
+                var runs: [SetRun] = []
+                for set in ordered {
+                    if let last = runs.last, set.number - 1 == last.lastNumber,
+                        set.performance == last.first.performance
+                    {
+                        runs[runs.count - 1].lastNumber = set.number
+                    } else {
+                        runs.append(SetRun(first: set, lastNumber: set.number))
+                    }
+                }
+                return PerformedExercise(startedAt: ordered[0].performedAt, runs: runs)
+            }.sorted { ($0.startedAt, $0.id) > ($1.startedAt, $1.id) }
+            return Day(date: date, exercises: exercises)
+        }.sorted { $0.date > $1.date }
+    }
+}
+
 public struct WorkoutHistory: Sendable {
     public let sessions: [WorkoutSummary]
 

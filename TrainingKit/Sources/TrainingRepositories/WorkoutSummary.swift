@@ -5,6 +5,8 @@ import TrainingDomain
 public struct WorkoutSummary: Identifiable, Sendable {
     public struct RecordedSet: Identifiable, Sendable {
         public let id: UUID
+        let sessionID: UUID
+        let exerciseID: UUID
         public let performedAt: Date
         public let number: Int
         public let performance: SetPerformance
@@ -54,7 +56,8 @@ public struct WorkoutSummary: Identifiable, Sendable {
                 prescription: exercise,
                 sets: grouped[exercise.id, default: []].map {
                     RecordedSet(
-                        id: $0.id, performedAt: $0.performedAt, number: $0.number, performance: try $0.performance)
+                        id: $0.id, sessionID: session.id, exerciseID: exercise.id, performedAt: $0.performedAt,
+                        number: $0.number, performance: try $0.performance)
                 }, effort: ratings.first { $0.exerciseID == exercise.id }?.effort,
                 skipped: session.skippedExerciseIDs.contains(exercise.id))
         }
