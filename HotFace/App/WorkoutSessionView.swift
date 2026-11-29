@@ -692,41 +692,6 @@ private struct SetCorrectionView: View {
     }
 }
 
-struct RecordedSetView: View {
-    let set: WorkoutSummary.RecordedSet
-    @Environment(\.locale) private var locale
-    var body: some View {
-        VStack(alignment: .leading) {
-            if set.performance.isPartial {
-                Label("Set \(set.number) partially completed", systemImage: "circle.lefthalf.filled")
-            } else {
-                Label("Set \(set.number) completed", systemImage: "checkmark.circle")
-            }
-            if set.performance.secondSideSegments != nil { Text("First side").font(.caption) }
-            segments(
-                set.performance.segments, perSide: set.performance.perSide && set.performance.secondSideSegments == nil)
-            if let second = set.performance.secondSideSegments {
-                Text("Second side").font(.caption)
-                segments(second, perSide: false)
-            }
-            if let load = set.performance.load { RecordedLoadDetails(load: load) }
-        }
-    }
-
-    private func segments(_ values: [ExerciseSegment], perSide: Bool) -> some View {
-        ForEach(values.indices, id: \.self) { index in
-            switch values[index] {
-            case .toFailure: Text("To failure · Reps unspecified")
-            case .seconds(let seconds):
-                let duration = TrainingDisplayFormat.duration(seconds: seconds, locale: locale)
-                if perSide { Text("\(duration) per side") } else { Text(verbatim: duration) }
-            case .repetitions(let count):
-                if perSide { Text("\(count) reps per side") } else { Text("\(count) reps") }
-            }
-        }
-    }
-}
-
 struct RecordedLoadDetails: View {
     let load: ExerciseLoad
     @Environment(\.locale) private var locale

@@ -8,6 +8,56 @@ private struct HistoryClock: WorkoutClock {
 }
 
 struct GymLoadHistoryTests {
+    @Test func progressGroupsOnlyConsecutiveEqualSetsWithinTheSameExerciseAndLocalDay() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = CoordinatedModelStore(trainingDirectory: directory)
+        let gym = try #require(store.createGym(name: "Gym").activeGymID)
+        let exercise = ExercisePrescription(name: "Row", sets: 6, segments: [.repetitions(10)])
+        let day = RoutineDay(name: "Workout", exercises: [exercise])
+        var routine = ManualRoutine(gymID: gym)
+        routine.plan = RoutinePlan(name: "Strength", days: [day])
+        try store.saveRoutine(routine)
+        func record(_ performances: [SetPerformance], startingAt seconds: Int) throws {
+            let session = UUID()
+            func apply(_ action: SessionCommand.Action, after offset: Int) throws {
+                _ = try store.apply(
+                    SessionCommand(sessionID: session, action: action),
+                    clock: HistoryClock(now: Date(timeIntervalSince1970: Double(seconds + offset))))
+            }
+            try apply(.start(routineID: routine.id, gymID: gym, dayID: day.id, cycleID: nil), after: 0)
+            for (index, performance) in performances.enumerated() {
+                try apply(
+                    .completeSet(exerciseID: exercise.id, number: index + 1, performance: performance), after: index + 1
+                )
+            }
+            try apply(.finish, after: performances.count + 1)
+        }
+        let normal = SetPerformance(
+            segments: [.repetitions(10)],
+            load: ExerciseLoad(amount: 40, unit: .kg, representation: .combined, implementCount: 1))
+        var lighter = normal
+        lighter.load?.amount = 35
+        var fewer = normal
+        fewer.segments = [.repetitions(8)]
+        var partial = fewer
+        partial.isPartial = true
+        try record([normal, normal, lighter, fewer, partial, normal], startingAt: 100)
+        try record([normal, normal, normal], startingAt: 200)
+        try record([normal, normal], startingAt: 21_598)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: -21_600))
+        let progress = try #require(store.workoutHistory().progress.first)
+        let days = progress.days(in: calendar)
+        #expect(days.count == 2)
+        #expect(days[0].exercises[0].runs.map { $0.first.number } == [2])
+        let earlier = days[1].exercises
+        #expect(earlier.count == 3)
+        #expect(earlier.map { $0.runs.map(\.lastNumber) } == [[1], [3], [2, 3, 4, 5, 6]])
+        #expect(earlier[2].runs.map { $0.first.number } == [1, 3, 4, 5, 6])
+    }
+
     @Test func findsTheLastPerformedWeightAcrossArchivedRoutines() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
