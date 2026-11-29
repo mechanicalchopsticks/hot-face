@@ -32,7 +32,7 @@ public struct DurationPicker: View {
         } else {
             VStack(alignment: .leading) {
                 Text(title)
-                HStack {
+                HStack(spacing: 16) {
                     Picker(
                         LocalizedStringKey("Minutes"),
                         selection: Binding(
