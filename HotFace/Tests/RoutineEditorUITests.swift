@@ -428,6 +428,64 @@ final class RoutineEditorUITests: XCTestCase {
         press("Completar serie")
     }
 
+    func testNoteCardsShowGeneralAndSessionContext() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        func addNote(_ text: String) {
+            press("Añadir nota")
+            let field = app.textViews["Texto de la nota"]
+            tap(field)
+            field.typeText(text)
+            press("Guardar")
+        }
+        func capture(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        let general = "Guardar una banda corta en el bolso."
+        let specific = "Dejar los seguros en la posición 4."
+        createDayWithExercises(in: app, names: ["Sentadilla"], sets: 1, spanish: true)
+        openWorkoutInSpanish(app)
+        press("Completar serie")
+        let summary = app.navigationBars["Resumen del entrenamiento"]
+        let done = summary.buttons["Listo"]
+        XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        done.tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 8))
+
+        tap(app.tabBars.buttons["Historial"])
+        press("Notas")
+        addNote(general)
+        let cards = app.buttons.matching(identifier: "historyNoteCard")
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(cards.firstMatch.label.contains("General"))
+        tap(app.navigationBars["Notas"].buttons["BackButton"])
+
+        tap(app.buttons["historySession"].firstMatch)
+        press("Notas de la sesión")
+        XCTAssertTrue(app.staticTexts["Día 1 · Gym"].waitForExistence(timeout: 5))
+        XCTAssertEqual(cards.count, 0)
+        addNote(specific)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(cards.count, 1)
+        XCTAssertTrue(cards.firstMatch.label.hasPrefix(specific), cards.firstMatch.label)
+        capture("Session note cards")
+        tap(app.navigationBars["Notas de la sesión"].buttons["BackButton"])
+        tap(app.navigationBars["Detalle del entrenamiento"].buttons["BackButton"])
+
+        press("Notas")
+        XCTAssertTrue(cards.element(boundBy: 1).waitForExistence(timeout: 5))
+        let first = cards.element(boundBy: 0)
+        XCTAssertTrue(first.label.hasPrefix(specific) && first.label.contains("Día 1"), first.label)
+        XCTAssertTrue(cards.element(boundBy: 1).label.hasPrefix(general))
+        capture("History note cards")
+        tap(first)
+        XCTAssertEqual(app.textViews["Texto de la nota"].value as? String, specific)
+    }
+
     func testHistoryGroupsCompleteAndPartialSessionsByDay() {
         continueAfterFailure = false
         let app = XCUIApplication()

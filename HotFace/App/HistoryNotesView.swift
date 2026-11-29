@@ -2,35 +2,85 @@ import SwiftUI
 import TrainingRepositories
 
 struct HistoryNotesView: View {
-    let sessionID: UUID?
+    enum Scope {
+        case history([UUID: String])
+        case session(WorkoutSummary)
+    }
+
+    let scope: Scope
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
     @State private var notes: [TrainingNote] = []
     @State private var editor: NoteEdit?
     @State private var failed = false
 
+    private var sessionID: UUID? {
+        if case .session(let session) = scope { return session.id }
+        return nil
+    }
+
     var body: some View {
-        List {
-            if failed {
-                Button("Could not load notes. Try again", action: reload)
-            } else if notes.isEmpty {
-                ContentUnavailableView("No notes yet", systemImage: "note.text")
-            } else {
-                ForEach(notes) { note in
-                    Button {
-                        editor = NoteEdit(note: note)
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text(note.date, format: .dateTime.day().month().year().hour().minute())
-                                .font(.caption).foregroundStyle(.secondary)
-                            Text(verbatim: note.text).lineLimit(3)
-                        }
-                    }.buttonStyle(.plain)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                if case .session(let session) = scope {
+                    Text(verbatim: "\(session.name) · \(session.snapshot.gymName)")
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
-            }
+                if failed {
+                    Button("Could not load notes. Try again", action: reload)
+                } else if notes.isEmpty {
+                    ContentUnavailableView("No notes yet", systemImage: "note.text")
+                } else {
+                    dayGroups
+                }
+            }.padding(.horizontal, 16).padding(.vertical, 10)
         }
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(sessionID == nil ? "Notes" : "Session notes")
         .toolbar { Button("Add note", systemImage: "plus") { editor = NoteEdit(date: .now, sessionID: sessionID) } }
         .onAppear(perform: reload)
         .sheet(item: $editor, onDismiss: reload) { edit in HistoryNoteEditor(edit: edit) }
+    }
+
+    private var dayGroups: some View {
+        var localCalendar = calendar
+        localCalendar.timeZone = timeZone
+        let days = Dictionary(grouping: notes) { localCalendar.startOfDay(for: $0.date) }
+        let dateFormat = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
+        return ForEach(days.sorted { $0.key > $1.key }, id: \.key) { day, notes in
+            let currentYear = localCalendar.isDate(day, equalTo: .now, toGranularity: .year)
+            Text(day, format: currentYear ? dateFormat : dateFormat.year())
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                .padding(.leading, 2).padding(.top, 7).accessibilityAddTraits(.isHeader)
+            ForEach(notes) { note in
+                Button {
+                    editor = NoteEdit(note: note)
+                } label: {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text(verbatim: note.text).font(.body).multilineTextAlignment(.leading).lineLimit(3)
+                        HStack(alignment: .lastTextBaseline) {
+                            if case .history(let names) = scope {
+                                if let id = note.sessionID {
+                                    Label {
+                                        if let name = names[id] { Text(verbatim: name) } else { Text("Session") }
+                                    } icon: {
+                                        Image(systemName: "figure.strengthtraining.traditional")
+                                    }
+                                    .foregroundStyle(.tint)
+                                } else {
+                                    Label("General", systemImage: "note.text")
+                                }
+                            }
+                            Spacer(minLength: 8)
+                            Text(note.date, style: .time).monospacedDigit().fixedSize(horizontal: true, vertical: false)
+                        }.font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("historyNoteCard")
+            }
+        }
     }
 
     private func reload() {
