@@ -130,7 +130,6 @@ private struct ActiveRoutineView: View {
             .alert("Could not finish workout", isPresented: $finishFailed) { Button("OK") {} }
             .sheet(item: $presentedWorkout, onDismiss: closeWorkoutScreen) { workout in
                 WorkoutSessionView(workout: workout, declinedProgressionFor: $declinedProgressionFor)
-                    .onAppear { SessionActivityController.shared.refresh(startFor: workout.id) }
             }
             .alert(
                 "Could not start workout",
@@ -218,11 +217,13 @@ private struct ActiveRoutineView: View {
     private func start(day: RoutineDay, routine: ManualRoutine, cycle: RoutineCycle) {
         do {
             let store = try TrainingStorage.openStore()
+            let sessionID = UUID()
             _ = try store.apply(
                 SessionCommand(
-                    sessionID: UUID(),
+                    sessionID: sessionID,
                     action: .start(routineID: routine.id, gymID: routine.gymID, dayID: day.id, cycleID: cycle.id)),
                 clock: SystemWorkoutClock())
+            SessionActivityController.shared.refresh(startFor: sessionID)
             reload()
         } catch SessionCommandError.missingEquipment {
             startError = "Assigned equipment was deleted. Choose a replacement."

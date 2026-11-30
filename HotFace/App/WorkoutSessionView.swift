@@ -142,6 +142,9 @@ struct WorkoutSessionView: View {
                                 Button("Adjust exercise") { adjusting = next.exercise }
                                     .disabled(workout.timer != nil)
                             }
+                            Button("Show on Lock Screen", systemImage: "lock.rectangle") {
+                                SessionActivityController.shared.republish(workout.id)
+                            }
                             if HealthWorkoutController.shared.status == .running {
                                 Label("Health session active", systemImage: "heart")
                             }
@@ -170,7 +173,7 @@ struct WorkoutSessionView: View {
             .onReceive(NotificationCenter.default.publisher(for: .workoutControlPerformed)) { _ in refresh() }
             .onChange(of: scenePhase, initial: true) {
                 if scenePhase == .active {
-                    refresh()
+                    refresh(startActivity: true)
                     if summary == nil { HealthWorkoutController.shared.begin(workout.id) }
                 }
             }
@@ -368,14 +371,16 @@ struct WorkoutSessionView: View {
         } catch { actionError = "Could not update workout" }
     }
 
-    private func refresh() {
-        do { try reload(from: TrainingStorage.openStore()) } catch { actionError = "Could not update workout" }
+    private func refresh(startActivity: Bool = false) {
+        do { try reload(from: TrainingStorage.openStore(), startActivity: startActivity) } catch {
+            actionError = "Could not update workout"
+        }
     }
 
-    private func reload(from store: CoordinatedModelStore) throws {
+    private func reload(from store: CoordinatedModelStore, startActivity: Bool = false) throws {
         let open = try store.openWorkout()
         audio.schedule(open?.timingCues ?? [])
-        SessionActivityController.shared.refresh()
+        SessionActivityController.shared.refresh(startFor: startActivity ? workout.id : nil)
         if let updated = open, updated.id == workout.id {
             workout = updated
             if updated.nextSet == nil && !updated.skippedExerciseIDs.isEmpty { dismiss() }

@@ -1392,6 +1392,40 @@ final class RoutineEditorUITests: XCTestCase {
 
     }
 
+    func testWorkoutCardShowsTheCurrentSetAndRestOnTheSystemCoverSheet() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let name = "Lock Screen Row"
+        func showCard() {
+            XCUIDevice.shared.press(.home)
+            let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.005))
+            top.press(
+                forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.85))
+            )
+            let card = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name))
+                .firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 12), springboard.debugDescription)
+        }
+        createDayWithExercises(in: app, names: [name], sets: 2)
+        activateDayAndOpenTrain(in: app)
+        tap(button("Day 1", in: app))
+        XCTAssertTrue(button("Continue workout", in: app).waitForExistence(timeout: 5))
+        showCard()
+        app.activate()
+        tap(button("Continue workout", in: app))
+        allowWorkoutAccessIfRequested(app)
+        tap(button("Complete set", in: app))
+        XCTAssertTrue(button("End rest", in: app).waitForExistence(timeout: 5))
+        tap(app.navigationBars["Day 1"].buttons["More"])
+        tap(button("Show on Lock Screen", in: app))
+        showCard()
+        let next = springboard.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "Set 2 of 2")
+        ).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 8), springboard.debugDescription)
+    }
+
     func testTimedSetResumesAfterRelaunchAndFinishesEarly() {
         continueAfterFailure = false
         let app = XCUIApplication()
