@@ -75,7 +75,8 @@ struct WorkoutAdjustmentView: View {
                 if let gym, let equipment = gym.equipment(withID: exercise.equipmentID) {
                     Section {
                         NavigationLink {
-                            ExerciseLoadEditor(load: $exercise.load, gym: gym, equipment: equipment)
+                            ExerciseLoadEditor(
+                                exerciseName: exercise.name, load: $exercise.load, gym: gym, equipment: equipment)
                         } label: {
                             LabeledContent {
                                 if let load = exercise.load.value {
