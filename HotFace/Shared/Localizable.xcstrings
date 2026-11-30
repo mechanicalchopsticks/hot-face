@@ -131,6 +131,16 @@
         }
       }
     },
+    "Base weight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peso base"
+          }
+        }
+      }
+    },
     "Customize" : {
       "localizations" : {
         "es" : {
@@ -147,6 +157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar descansos"
+          }
+        }
+      }
+    },
+    "Equipment weights" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesos del equipo"
           }
         }
       }
@@ -177,6 +197,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gimnasio"
+          }
+        }
+      }
+    },
+    "Maximum added per side" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máximo añadido por lado"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
           }
         }
       }
@@ -217,6 +257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin pesos"
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional"
           }
         }
       }
