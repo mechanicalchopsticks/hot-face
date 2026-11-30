@@ -521,6 +521,40 @@ struct SessionCommandTests {
         #expect(restored.timer == nil && restored.followingSet == nil)
     }
 
+    @Test(arguments: [false, true])
+    func restoredSupersetMemberWaitsForTimedMemberToFinish(manualCompletion: Bool) throws {
+        var first = ExercisePrescription(name: "Curl", sets: 1, segments: [.repetitions(8)])
+        var hold = ExercisePrescription(name: "Hold", sets: 1, segments: [.seconds(10)])
+        first.supersetID = UUID()
+        hold.supersetID = first.supersetID
+        let f = try Fixture(exercise: first, following: [hold])
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        _ = try f.store.apply(f.start, clock: FixedClock(0))
+        _ = try f.store.apply(f.command(.skipAndAdvance(exerciseID: first.id)), clock: FixedClock(1))
+        _ = try f.store.apply(
+            f.command(.controlTimer(exerciseID: hold.id, number: 1, expectedRevision: 0, action: .start)),
+            clock: FixedClock(2))
+        _ = try f.store.apply(f.command(.restoreExercise(exerciseID: first.id)), clock: FixedClock(3))
+        let active = try f.workout(at: 4)
+        #expect(active.nextSet?.exercise.id == hold.id)
+        let timer = try #require(active.timer)
+        if manualCompletion {
+            _ = try f.store.apply(
+                f.command(
+                    .controlTimer(exerciseID: hold.id, number: 1, expectedRevision: timer.revision, action: .complete)),
+                clock: FixedClock(8))
+        }
+        for time in [20, 21] {
+            let reopened = try f.workout(at: TimeInterval(time))
+            #expect(reopened.timer == nil && reopened.nextSet?.exercise.id == first.id)
+        }
+        try f.store.withContext { context in
+            let sets = try context.fetch(FetchDescriptor<V1.PerformedSet>())
+            #expect(sets.map(\.exerciseID) == [hold.id])
+            #expect(sets.first?.performedAt == (manualCompletion ? FixedClock(8).now : timer.exerciseEnd))
+        }
+    }
+
     @Test func mixedPrescriptionWaitsForManualCompletion() throws {
         let exercise = ExercisePrescription(
             name: "Mixed", sets: 1, segments: [.seconds(5), .repetitions(10), .toFailure])
