@@ -154,16 +154,43 @@ private struct GymProfileView: View {
     var body: some View {
         List {
             Section {
-                if model.catalog?.activeGymID == gym.id {
-                    Label("Active gym", systemImage: "checkmark.circle.fill")
-                } else {
+                HStack(spacing: 10) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(verbatim: gym.name).font(.headline)
+                            if model.catalog?.activeGymID == gym.id {
+                                Text("Active gym").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: model.catalog?.activeGymID == gym.id ? "checkmark.circle.fill" : "building.2")
+                    }.labelStyle(ExerciseEditorLabelStyle())
+                    Spacer()
+                    Button("Rename gym", systemImage: "pencil") { editor = .name }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless).frame(minWidth: 44, minHeight: 44)
+                }
+                if model.catalog?.activeGymID != gym.id {
                     Button("Set as active gym") { confirmingSelection = true }
                 }
-                Button("Rename gym") { editor = .name }
             }
             Section("Shared weights") {
                 ForEach(GymInventory.Kind.allCases, id: \.self) { kind in
-                    Button(kind.title) { editor = .inventory(kind) }
+                    Button {
+                        editor = .inventory(kind)
+                    } label: {
+                        HStack {
+                            Text(kind.title)
+                            Spacer()
+                            let ranges = weightRanges(gym.inventory[kind])
+                            if ranges.isEmpty {
+                                Text("No weights").foregroundStyle(.secondary)
+                            } else {
+                                Text(verbatim: ranges).foregroundStyle(.secondary).monospacedDigit()
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            disclosure
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
             }
             Section("Equipment") {
@@ -171,19 +198,19 @@ private struct GymProfileView: View {
                     Button {
                         editor = .equipment(item)
                     } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: item.name)
-                                .foregroundStyle(.primary)
-                            Text(item.kind.title)
-                                .foregroundStyle(.secondary)
-                                .font(.subheadline)
-                            if let station = item.station {
-                                Text(verbatim: station)
-                                    .foregroundStyle(.secondary)
-                                    .font(.subheadline)
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: item.name).font(.headline)
+                                Text(item.kind.title).font(.subheadline).foregroundStyle(.secondary)
                             }
-                        }
-                    }
+                            Spacer()
+                            if let station = item.station {
+                                Text(verbatim: station).font(.subheadline).foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.trailing)
+                            }
+                            disclosure
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
                 Button("Add equipment", systemImage: "plus") { editor = .equipment(nil) }
             }
@@ -198,7 +225,8 @@ private struct GymProfileView: View {
                 }
             }
         }
-        .navigationTitle(Text(verbatim: gym.name))
+        .listSectionSpacing(14)
+        .navigationTitle("Gym")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editor) { editor in
             switch editor {
@@ -245,6 +273,22 @@ private struct GymProfileView: View {
         .alert("Could not select gym", isPresented: $selectionFailed) {
             Button("OK", role: .cancel) {}
         }
+    }
+
+    private var disclosure: some View {
+        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+            .foregroundStyle(.tertiary).accessibilityHidden(true)
+    }
+
+    private func weightRanges(_ weights: [InventoryWeight]) -> String {
+        [ExerciseLoad.Unit.kg, .lb].compactMap { unit in
+            let amounts = weights.filter { $0.unit == unit }.map(\.amount)
+            guard let lowest = amounts.min(), let highest = amounts.max() else { return nil }
+            let start = TrainingDisplayFormat.editableWeight(lowest, locale: locale)
+            if lowest == highest { return "\(start) \(unit.rawValue)" }
+            let end = TrainingDisplayFormat.editableWeight(highest, locale: locale)
+            return "\(start)–\(end) \(unit.rawValue)"
+        }.joined(separator: "\n")
     }
 
     private func selectGym() {
