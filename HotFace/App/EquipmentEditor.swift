@@ -5,6 +5,7 @@ import TrainingRepositories
 
 struct EquipmentEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let existing: EquipmentDescription?
     let gymName: String
     let onDelete: (UUID) throws -> Void
@@ -56,9 +57,9 @@ struct EquipmentEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Equipment name", text: $name)
-                    TextField("Station (optional)", text: $station)
+                Section("Equipment") {
+                    field("Name", inputTitle: "Equipment name", text: $name)
+                    field("Station", inputTitle: "Station (optional)", text: $station, optional: true)
                     Picker("Equipment type", selection: $kind) {
                         ForEach(EquipmentDescription.Kind.allCases, id: \.self) { type in
                             Text(type.title).tag(type)
@@ -72,18 +73,24 @@ struct EquipmentEditor: View {
                 if editsEquipmentLoads {
                     Section("Available loads") {
                         ForEach($loads) { $load in
-                            TextField("Weight", text: $load.weight).keyboardType(.decimalPad)
+                            HStack {
+                                TextField("Weight", text: $load.weight).keyboardType(.decimalPad).monospacedDigit()
+                                Text(verbatim: unit.rawValue).foregroundStyle(.secondary)
+                            }
                         }
                         .onDelete { loads.remove(atOffsets: $0) }
                         Button("Add load", systemImage: "plus") { loads.append(LoadRow()) }
                     }
                 }
                 if usesPlates || !baseWeight.isEmpty {
-                    Section {
-                        TextField("Base weight (optional)", text: $baseWeight).keyboardType(.decimalPad)
+                    Section("Equipment weights") {
+                        field(
+                            "Base weight", inputTitle: "Base weight (optional)", text: $baseWeight, optional: true,
+                            showsUnit: true)
                         if usesPlates {
-                            TextField("Maximum added per side (optional)", text: $maximumPerSide).keyboardType(
-                                .decimalPad)
+                            field(
+                                "Maximum added per side", inputTitle: "Maximum added per side (optional)",
+                                text: $maximumPerSide, optional: true, showsUnit: true)
                         }
                     }
                 }
@@ -91,6 +98,7 @@ struct EquipmentEditor: View {
                     Section { Button("Delete equipment", role: .destructive) { confirmingDeletion = true } }
                 }
             }
+            .listSectionSpacing(14)
             .alert("Delete equipment?", isPresented: $confirmingDeletion, presenting: existing) { item in
                 Button("Cancel", role: .cancel) {}
                 Button("Delete equipment", role: .destructive) {
@@ -134,6 +142,26 @@ struct EquipmentEditor: View {
             } message: {
                 if let errorMessage { Text(errorMessage) }
             }
+        }
+    }
+
+    private func field(
+        _ label: LocalizedStringKey, inputTitle: LocalizedStringKey, text: Binding<String>,
+        optional: Bool = false, showsUnit: Bool = false
+    ) -> some View {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            Text(label).accessibilityHidden(true)
+            HStack(spacing: 5) {
+                TextField(inputTitle, text: text, prompt: optional ? Text("Optional") : nil)
+                    .multilineTextAlignment(stacked ? .leading : .trailing)
+                    .keyboardType(showsUnit ? .decimalPad : .default)
+                    .accessibilityLabel(Text(inputTitle))
+                if showsUnit {
+                    Text(verbatim: unit.rawValue).foregroundStyle(.secondary)
+                }
+            }.frame(minWidth: 72)
         }
     }
 
