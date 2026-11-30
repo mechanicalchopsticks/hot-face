@@ -137,30 +137,7 @@ struct SessionWriter {
                 try session.updatePrescription(plan)
             }
         case .completeSet(let id, let number, let performance):
-            let session = try openSession()
-            let target = try session.exercise(id)
-            guard number > 0, number <= (try target.snapshotSetCount) else {
-                throw SessionCommandError.invalidSetNumber
-            }
-            let sets = FetchDescriptor<V1.PerformedSet>(
-                predicate: #Predicate {
-                    $0.sessionID == sessionID && $0.exerciseID == id && $0.number == number
-                })
-            if let set = try context.fetch(sets).first {
-                guard try set.performance == performance else { throw SessionCommandError.conflictingSet }
-                return .alreadyApplied
-            }
-            guard !session.skippedExerciseIDs.contains(id) else { throw SessionCommandError.skippedExercise }
-            if target.supersetID != nil {
-                let next = try workout(session, at: date).nextSet
-                guard next?.exercise.id == id, next?.number == number else {
-                    throw SessionCommandError.invalidSetNumber
-                }
-            }
-            context.insert(
-                try V1.PerformedSet(
-                    sessionID: sessionID, exerciseID: id, number: number,
-                    performedAt: date, performance: performance))
+            return try recordSet(exerciseID: id, number: number, performance: performance, in: openSession(), at: date)
         case .moveExercise(let id, let toFront):
             let session = try openSession()
             var plan = try session.prescription
@@ -370,6 +347,35 @@ struct SessionWriter {
         return .applied
     }
 
+    private func recordSet(
+        exerciseID id: UUID, number: Int, performance: SetPerformance, in session: V1.Session, at date: Date
+    ) throws -> SessionCommandResult {
+        let target = try session.exercise(id)
+        guard number > 0, number <= (try target.snapshotSetCount) else {
+            throw SessionCommandError.invalidSetNumber
+        }
+        let sets = FetchDescriptor<V1.PerformedSet>(
+            predicate: #Predicate {
+                $0.sessionID == sessionID && $0.exerciseID == id && $0.number == number
+            })
+        if let set = try context.fetch(sets).first {
+            guard try set.performance == performance else { throw SessionCommandError.conflictingSet }
+            return .alreadyApplied
+        }
+        guard !session.skippedExerciseIDs.contains(id) else { throw SessionCommandError.skippedExercise }
+        if target.supersetID != nil {
+            let next = try workout(session, at: date).nextSet
+            guard next?.exercise.id == id, next?.number == number else {
+                throw SessionCommandError.invalidSetNumber
+            }
+        }
+        context.insert(
+            try V1.PerformedSet(
+                sessionID: sessionID, exerciseID: id, number: number,
+                performedAt: date, performance: performance))
+        return .applied
+    }
+
     private func finishIfResolved(_ session: V1.Session, at date: Date) throws {
         guard session.skippedExerciseIDs.isEmpty, try workout(session, at: date).nextSet == nil else { return }
         var plan = try session.prescription
@@ -449,11 +455,14 @@ struct SessionWriter {
         guard let performance = timer.performance(in: set.exercise, at: date) else {
             throw SessionCommandError.invalidTimerTransition
         }
+        // The running timer pins this member even if an earlier member was restored.
+        _ = try recordSet(
+            exerciseID: set.exercise.id, number: set.number, performance: performance, in: session, at: date)
         var plan = try session.prescription
         plan.timer = nil
         plan.timedExerciseID = nil
         try session.updatePrescription(plan)
-        _ = try perform(.logSet(exerciseID: set.exercise.id, number: set.number, performance: performance), at: date)
+        try finishIfResolved(session, at: date)
     }
 
     private func insertExercise(_ sourceID: UUID, replacing: UUID?, usual: Bool, in session: V1.Session, at date: Date)
