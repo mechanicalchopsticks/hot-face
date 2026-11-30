@@ -2,6 +2,7 @@ import SwiftUI
 import TrainingDomain
 
 struct SupersetEditor: View {
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     let day: RoutineDay
     let available: [ExercisePrescription]
@@ -22,39 +23,64 @@ struct SupersetEditor: View {
         Form {
             let candidates = available.filter { $0.supersetID == nil }
             if candidates.count >= 2 {
-                Section {
+                Section("Exercises of the day") {
                     ForEach(candidates) { exercise in
-                        Toggle(
-                            isOn: Binding(
-                                get: { selected.contains(exercise.id) },
-                                set: { include in
-                                    if include {
-                                        if selected.isEmpty { rounds = exercise.sets ?? defaultSets }
-                                        selected.insert(exercise.id)
-                                    } else {
-                                        selected.remove(exercise.id)
-                                    }
-                                })
-                        ) {
-                            Text(verbatim: exercise.name)
-                            Text("Sets: \(exercise.sets ?? defaultSets)")
+                        let included = selected.contains(exercise.id)
+                        Button {
+                            if included {
+                                selected.remove(exercise.id)
+                            } else {
+                                if selected.isEmpty { rounds = exercise.sets ?? defaultSets }
+                                selected.insert(exercise.id)
+                            }
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: included ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
+                                    .foregroundStyle(included ? Color.accentColor : .secondary)
+                                    .accessibilityHidden(true)
+                                RoutineExerciseSummary(exercise: exercise, sets: exercise.sets ?? defaultSets)
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(included ? .isSelected : [])
                     }
-                    if selected.count >= 2 {
-                        Stepper("Rounds: \(rounds)", value: $rounds, in: 1...Int.max)
-                        NavigationLink("Superset rests") {
+                }
+                if selected.count >= 2 {
+                    Section {
+                        Stepper(value: $rounds, in: 1...Int.max) {
+                            LabeledContent("Rounds") { Text(rounds, format: .number).monospacedDigit() }
+                        }
+                        .accessibilityIdentifier("supersetRounds")
+                        LabeledContent(
+                            "Between rounds", value: formattedRest(rest.restBetweenRounds ?? roundRest, locale: locale))
+                        LabeledContent(
+                            "After superset", value: formattedRest(rest.restAfterSuperset ?? finalRest, locale: locale))
+                        NavigationLink {
                             SupersetRestEditor(
                                 settings: $rest, defaultRoundRest: roundRest, defaultFinalRest: finalRest)
+                        } label: {
+                            Label("Edit rests", systemImage: "timer").foregroundStyle(.tint)
                         }
-                        Button("Create superset") {
-                            submit(.create(id: UUID(), members: selected, rounds: rounds, rest: rest))
+                    } header: {
+                        Text("Rounds and rests")
+                    } footer: {
+                        if candidates.contains(where: { selected.contains($0.id) && ($0.sets ?? defaultSets) != rounds }
+                        ) {
+                            Text("Each selected exercise will use the chosen number of rounds.")
                         }
                     }
-                } header: {
-                    Text("Create superset")
-                } footer: {
-                    if candidates.contains(where: { selected.contains($0.id) && ($0.sets ?? defaultSets) != rounds }) {
-                        Text("Each selected exercise will use the chosen number of rounds.")
+                    Section {
+                        Button {
+                            submit(.create(id: UUID(), members: selected, rounds: rounds, rest: rest))
+                        } label: {
+                            Text("Create superset").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 34)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                     }
                 }
             }
@@ -67,6 +93,7 @@ struct SupersetEditor: View {
             }
         }
         .navigationTitle("Supersets")
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             "Apply superset change",
             isPresented: Binding(

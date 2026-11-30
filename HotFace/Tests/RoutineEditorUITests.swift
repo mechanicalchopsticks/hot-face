@@ -819,7 +819,7 @@ final class RoutineEditorUITests: XCTestCase {
         openWorkoutListMenu(in: app)
         press("Supersets")
         selectSupersetMembers(in: app)
-        tap(app.steppers["Rounds: 4"].buttons.element(boundBy: 1))
+        tap(app.steppers["supersetRounds"].buttons.element(boundBy: 1))
         press("Create superset")
         press("Save as usual")
         press("Continue workout")
@@ -882,11 +882,9 @@ final class RoutineEditorUITests: XCTestCase {
 
     private func selectSupersetMembers(in app: XCUIApplication, names: [String] = ["Row", "Press"]) {
         for name in names {
-            let toggle = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-            XCTAssertTrue(toggle.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-            let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)
-            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed, toggle.debugDescription)
+            let member = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            tap(member)
+            XCTAssertTrue(member.wait(for: \.isSelected, toEqual: true, timeout: 5), member.debugDescription)
         }
     }
 

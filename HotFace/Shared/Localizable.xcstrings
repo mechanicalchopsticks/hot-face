@@ -81,6 +81,26 @@
         }
       }
     },
+    "Edit rests" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar descansos"
+          }
+        }
+      }
+    },
+    "Exercises of the day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejercicios del día"
+          }
+        }
+      }
+    },
     "No" : {
       "localizations" : {
         "es" : {
@@ -97,6 +117,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detalles de la prescripción"
+          }
+        }
+      }
+    },
+    "Rounds" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rondas"
+          }
+        }
+      }
+    },
+    "Rounds and rests" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rondas y descansos"
           }
         }
       }
