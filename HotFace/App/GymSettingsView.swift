@@ -25,7 +25,6 @@ struct GymSettingsView: View {
             Group {
                 if let catalog = model.catalog {
                     List {
-                        Section { WeightProgressionPicker() }
                         if catalog.gyms.isEmpty {
                             ContentUnavailableView {
                                 Label("No gym configured", systemImage: "building.2")
@@ -34,27 +33,51 @@ struct GymSettingsView: View {
                                     .buttonStyle(.borderedProminent)
                             }
                         } else {
-                            Section("Gyms") {
-                                ForEach(
-                                    catalog.gyms.sorted {
-                                        $0.name.localizedStandardCompare($1.name) == .orderedAscending
-                                    }
-                                ) {
-                                    gym in
-                                    NavigationLink(value: gym.id) {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(verbatim: gym.name)
-                                            if gym.id == catalog.activeGymID {
+                            let others = catalog.gyms.filter { $0.id != catalog.activeGymID }.sorted {
+                                $0.name.localizedStandardCompare($1.name) == .orderedAscending
+                            }
+                            if let active = catalog.gyms.first(where: { $0.id == catalog.activeGymID }) {
+                                Section("Gyms") {
+                                    Button {
+                                        path.append(active.id)
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            HStack {
                                                 Label("Active gym", systemImage: "checkmark.circle.fill")
-                                                    .font(.subheadline)
-                                                    .foregroundStyle(.secondary)
+                                                    .font(.subheadline.weight(.semibold))
+                                                Spacer()
+                                                Image(systemName: "chevron.right").accessibilityHidden(true)
                                             }
+                                            Text(verbatim: active.name).font(.title2.bold())
+                                        }.foregroundStyle(.white).padding(.vertical, 4).contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(Text(verbatim: active.name))
+                                    .accessibilityValue(Text("Active gym"))
+                                    .listRowBackground(
+                                        Rectangle().fill(Color(red: 0.16, green: 0.30, blue: 0.75).gradient))
+                                }
+                            }
+                            if !others.isEmpty {
+                                Section {
+                                    ForEach(others) { gym in
+                                        NavigationLink(value: gym.id) {
+                                            Label {
+                                                Text(verbatim: gym.name)
+                                            } icon: {
+                                                Image(systemName: "building.2")
+                                            }
+                                            .labelStyle(ExerciseEditorLabelStyle())
                                         }
                                     }
+                                } header: {
+                                    if catalog.activeGymID == nil { Text("Gyms") }
                                 }
                             }
                         }
+                        Section("Training") { WeightProgressionPicker(showsScope: true) }
                     }
+                    .listSectionSpacing(14)
                     .toolbar {
                         if !catalog.gyms.isEmpty {
                             ToolbarItem(placement: .primaryAction) {
@@ -307,12 +330,22 @@ private struct GymNameEditor: View {
 }
 
 struct WeightProgressionPicker: View {
+    var showsScope = false
     @WeightProgressionPreference private var mode
 
     var body: some View {
-        Picker("Weight progression (all exercises)", selection: $mode) {
+        Picker(selection: $mode) {
             Text("Conservative").tag(WeightProgressionMode.conservative)
             Text("Aggressive").tag(WeightProgressionMode.aggressive)
+        } label: {
+            if showsScope {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Weight progression").font(.headline)
+                    Text("All exercises").font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Weight progression (all exercises)")
+            }
         }
         .pickerStyle(.menu)
         .accessibilityIdentifier("weightProgressionMode")
