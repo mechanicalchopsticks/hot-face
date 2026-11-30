@@ -6,9 +6,9 @@ import TrainingRepositories
 extension GymInventory.Kind {
     var title: LocalizedStringKey {
         switch self {
-        case .plates: "Plate sizes"
-        case .dumbbells: "Individual dumbbells"
-        case .fixedBars: "Fixed bars (total weight)"
+        case .plates: "Plates"
+        case .dumbbells: "Dumbbells"
+        case .fixedBars: "Fixed bars"
         }
     }
 }
