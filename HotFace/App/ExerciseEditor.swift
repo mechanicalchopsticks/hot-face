@@ -493,14 +493,43 @@ struct SupersetRestEditor: View {
 
     var body: some View {
         Form {
-            RestOverrideEditor(
-                "Custom rest between rounds", title: "Between rounds",
+            SupersetRestCard(
+                title: "Between rounds", symbol: "repeat", toggleLabel: "Custom rest between rounds",
                 value: $settings.restBetweenRounds, inherited: defaultRoundRest)
-            RestOverrideEditor(
-                "Custom rest after superset", title: "After superset",
+            SupersetRestCard(
+                title: "After superset", symbol: "timer", toggleLabel: "Custom rest after superset",
                 value: $settings.restAfterSuperset, inherited: defaultFinalRest)
         }
         .navigationTitle("Superset rests")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SupersetRestCard: View {
+    @Environment(\.locale) private var locale
+    let title: LocalizedStringKey
+    let symbol: String
+    let toggleLabel: LocalizedStringKey
+    @Binding var value: TimeInterval?
+    let inherited: TimeInterval
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                Text(verbatim: formattedRest(value ?? inherited, locale: locale))
+                    .font(.headline.monospacedDigit()).foregroundStyle(.primary)
+            } label: {
+                Label(title, systemImage: symbol).font(.headline).labelStyle(ExerciseEditorLabelStyle())
+            }
+            Toggle("Customize", isOn: Binding(get: { value != nil }, set: { value = $0 ? inherited : nil }))
+                .tint(.accentColor)
+                .accessibilityLabel(Text(toggleLabel))
+            if value != nil {
+                RestStepper(title: "Duration", seconds: Binding(get: { value ?? inherited }, set: { value = $0 }))
+            } else {
+                Text("Uses the routine rest.").font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
