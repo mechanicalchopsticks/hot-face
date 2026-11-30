@@ -215,6 +215,33 @@ private enum EditorRoute: Hashable {
     case exercise(day: UUID, exercise: UUID)
 }
 
+func formattedRest(_ seconds: TimeInterval, locale: Locale) -> String {
+    if let whole = Int(exactly: seconds) {
+        return TrainingDisplayFormat.duration(seconds: whole, locale: locale)
+    }
+    return String(localized: "\(seconds.formatted(.number.locale(locale))) s", locale: locale)
+}
+
+struct RoutineExerciseSummary: View {
+    @Environment(\.locale) private var locale
+    let exercise: ExercisePrescription
+    let sets: Int
+
+    var body: some View {
+        let segment = exercise.segments.count == 1 ? exercise.segments.first : nil
+        let detail =
+            segment.map {
+                "\(sets.formatted(.number.locale(locale))) × \(workoutSegmentLabel($0, locale: locale))"
+            } ?? TrainingDisplayFormat.prescription(exercise, sets: sets, locale: locale)
+        return VStack(alignment: .leading, spacing: 3) {
+            Group {
+                if exercise.name.isEmpty { Text("Unnamed exercise") } else { Text(verbatim: exercise.name) }
+            }.font(.body.weight(.semibold))
+            Text(verbatim: detail).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct EditorNameCard: View {
     let title: LocalizedStringKey
     @Binding var name: String
@@ -313,9 +340,11 @@ private struct RoutineEditor: View {
                                 } else {
                                     Text("\(draft.plan.defaultSets) sets").font(.headline)
                                 }
-                                LabeledContent("Between sets", value: formattedRest(draft.plan.restBetweenSets))
                                 LabeledContent(
-                                    "Between exercises", value: formattedRest(draft.plan.restBetweenExercises))
+                                    "Between sets", value: formattedRest(draft.plan.restBetweenSets, locale: locale))
+                                LabeledContent(
+                                    "Between exercises",
+                                    value: formattedRest(draft.plan.restBetweenExercises, locale: locale))
                             }
                             .font(.subheadline).monospacedDigit()
                         } icon: {
@@ -368,13 +397,6 @@ private struct RoutineEditor: View {
         }
     }
 
-    private func formattedRest(_ seconds: TimeInterval) -> String {
-        if let whole = Int(exactly: seconds) {
-            return TrainingDisplayFormat.duration(seconds: whole, locale: locale)
-        }
-        return String(localized: "\(seconds.formatted(.number.locale(locale))) s", locale: locale)
-    }
-
     private var defaultsEditor: some View {
         Form {
             Section {
@@ -414,17 +436,8 @@ private struct RoutineEditor: View {
             case .toFailure: "flag.checkered"
             case nil: "square.stack"
             }
-        let detail =
-            segment.map {
-                "\(sets.formatted(.number.locale(locale))) × \(workoutSegmentLabel($0, locale: locale))"
-            } ?? TrainingDisplayFormat.prescription(exercise, sets: sets, locale: locale)
         return Label {
-            VStack(alignment: .leading, spacing: 3) {
-                Group {
-                    if exercise.name.isEmpty { Text("Unnamed exercise") } else { Text(verbatim: exercise.name) }
-                }.font(.body.weight(.semibold))
-                Text(verbatim: detail).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-            }
+            RoutineExerciseSummary(exercise: exercise, sets: sets)
         } icon: {
             Image(systemName: symbol)
         }.labelStyle(ExerciseEditorLabelStyle())
