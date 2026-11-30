@@ -1,6 +1,6 @@
 import Foundation
 
-public enum WeightProgressionMode: String, CaseIterable, Sendable {
+public enum WeightProgressionMode: String, CaseIterable, Codable, Sendable {
     case conservative, aggressive
 }
 
