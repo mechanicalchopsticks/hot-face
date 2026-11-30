@@ -140,6 +140,11 @@ final class SessionActivityController {
         if canRequestSounds { await requestSounds() }
     }
 
+    func republish(_ sessionID: UUID) {
+        // An activity can still be registered when its card is missing from the Lock Screen.
+        refresh(startFor: sessionID, hideFor: sessionID)
+    }
+
     @discardableResult
     func refresh(startFor sessionID: UUID? = nil, hideFor dismissedID: UUID? = nil) -> Task<Void, Never> {
         // The first tone is due after three seconds. A delayed Lock Screen publication
@@ -164,6 +169,7 @@ final class SessionActivityController {
                 boundaryTask?.cancel()
                 var current: Activity<SessionActivity>?
                 for activity in Activity<SessionActivity>.activities {
+                    guard activity.activityState == .active || activity.activityState == .stale else { continue }
                     if activity.attributes.sessionID == workout?.id && activity.attributes.sessionID != dismissedID {
                         current = activity
                     } else {

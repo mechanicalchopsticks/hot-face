@@ -2,9 +2,9 @@
 
 ## Set up the iPhone
 
-Start or continue a workout in Train. HotFace attempts to start its Live Activity and a Health workout session automatically.
+Starting a day in Train requests the Lock Screen card while the exercise list is visible. Opening the current set starts the Health workout session. Returning to an open set or rest in the foreground requests the card again if it is missing.
 
-- **Live Activities:** In iPhone Settings, find HotFace and enable Live Activities. Return to the workout and use **Show on Lock Screen** if the card is missing.
+- **Live Activities:** In iPhone Settings, find HotFace and enable Live Activities. If the card is missing during a set or rest, choose **More → Show on Lock Screen** to publish a fresh card.
 - **Health:** Allow HotFace to write Workouts when prompted. To change a previous decision, open Health, find HotFace under your profile's app permissions and enable Workouts. HotFace requests workout sharing only, not read access. It discards the Health workout on close or finish; the training record stays in HotFace.
 - **Sounds:** Tap **Enable workout sounds on Lock Screen** when offered and allow notifications. In iPhone Settings, find HotFace's notification settings and enable notifications, Sounds and Lock Screen alerts. Review silent mode and any active or automatically scheduled Focus. A Work Focus that allowed only work apps silenced an earlier test.
 - Connect your headphones and start music before training if desired. Test a short timed set before relying on audio alone.
