@@ -35,6 +35,17 @@ public struct CoordinatedModelStore {
         }
     }
 
+    func replaceDatabase(from replacement: URL, retaining previous: URL) throws {
+        try withStoreLock {
+            let configuration = ModelConfiguration(schema: schema, url: storeURL, cloudKitDatabase: .none)
+            _ = try ModelContainer(for: schema, configurations: [configuration])
+            try SQLiteBackup.copy(from: storeURL, to: previous)
+            // SQLite commits the complete replacement as one transaction, including WAL handling.
+            // A failed copy does not replace the existing database with a half-written file.
+            try SQLiteBackup.copy(from: replacement, to: storeURL)
+        }
+    }
+
     private func withStoreLock<T>(_ operation: () throws -> T) throws -> T {
         var result: Result<T, Error>?
         var coordinationError: NSError?

@@ -90,6 +90,7 @@ public protocol PrivateBackupTransport: Sendable {
     func upload(_ data: Data, asset: BackupManifest.Asset, backupID: UUID, account: BackupAccount) async throws
     func publish(_ manifest: BackupManifest) async throws
     func manifests(account: BackupAccount) async throws -> [BackupManifest]
+    func download(asset: BackupManifest.Asset, backupID: UUID, account: BackupAccount) async throws -> Data
 }
 
 public struct PrivateBackupPublisher: Sendable {

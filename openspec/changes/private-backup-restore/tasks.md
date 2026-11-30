@@ -6,5 +6,5 @@
 - [ ] 1.2 Configure CloudKit capabilities and the private container once membership is available. Verify separate access with both test accounts.
 - [x] 1.3 Implement a consistent versioned snapshot, asset uploads, and a final manifest. Test network interruption and verify that an incomplete backup is never published.
 - [x] 1.4 Implement automatic retry and latest-backup status. Test a missing account, quota limits, offline use, and reconnection without blocking sessions.
-- [ ] 1.5 Implement restoration to a temporary store and validated replacement. Test a corrupt backup, an older schema, and preservation of local data on failure.
+- [x] 1.5 Implement restoration to a temporary store and validated replacement. Test a corrupt backup, an older schema, and preservation of local data on failure.
 - [ ] 1.6 Define and document retention and account switching. Verify isolation between users and that a valid backup is preserved during renewal.

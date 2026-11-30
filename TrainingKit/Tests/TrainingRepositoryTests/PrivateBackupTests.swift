@@ -1,7 +1,8 @@
 import Foundation
 import Testing
 import TrainingDomain
-import TrainingRepositories
+
+@testable import TrainingRepositories
 
 private actor UploadPause {
     private var started = false
@@ -76,6 +77,19 @@ actor SimulatedPrivateBackupTransport: PrivateBackupTransport {
     func manifests(account: BackupAccount) throws -> [BackupManifest] {
         try verifyAccount(account)
         return Array(published[account, default: [:]].values)
+    }
+
+    func download(asset: BackupManifest.Asset, backupID: UUID, account: BackupAccount) throws -> Data {
+        try verifyAccount(account)
+        if let failure, failAsset == nil || failAsset == asset { throw failure }
+        guard published[account]?[backupID] != nil, let data = assets[account]?[backupID]?[asset] else {
+            throw PrivateBackupError.corruptBackup
+        }
+        return data
+    }
+
+    func replaceAsset(_ data: Data, asset: BackupManifest.Asset, backupID: UUID, account: BackupAccount) {
+        assets[account, default: [:]][backupID, default: [:]][asset] = data
     }
 
     func uploadedAssets(for id: UUID, account: BackupAccount) -> Set<BackupManifest.Asset> {
@@ -210,6 +224,79 @@ struct PrivateBackupTests {
         await coordinator.refresh()
         #expect(await coordinator.status.state == .upToDate)
         #expect(await coordinator.status.latest != nil)
+    }
+
+    @Test func restoresFrozenV2StoreAndRetainsCurrentLocalDatabase() async throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let recovery = directory.appendingPathComponent("Recovery")
+        let store = CoordinatedModelStore(trainingDirectory: directory)
+        _ = try store.createGym(name: "Local gym")
+        let old = try #require(
+            Bundle.module.url(forResource: "closed-session-v2", withExtension: "store", subdirectory: "Fixtures"))
+        let database = try Data(contentsOf: old)
+        let configuration = try JSONEncoder().encode(Self.configuration)
+        let manifest = BackupManifest(
+            id: UUID(), createdAt: Self.date, account: Self.account, formatVersion: 1, schemaVersion: 2,
+            assets: [.init(asset: .database, data: database), .init(asset: .configuration, data: configuration)])
+        let transport = SimulatedPrivateBackupTransport(account: Self.account)
+        try await transport.upload(database, asset: .database, backupID: manifest.id, account: Self.account)
+        try await transport.upload(configuration, asset: .configuration, backupID: manifest.id, account: Self.account)
+        try await transport.publish(manifest)
+        let priorConfiguration = BackupConfiguration(weightProgressionMode: .conservative)
+        let result = try await PrivateBackupRestorer(transport: transport).restore(
+            manifest, trainingDirectory: directory, recoveryDirectory: recovery,
+            currentConfiguration: priorConfiguration)
+        let reopened = CoordinatedModelStore(trainingDirectory: directory)
+        #expect(try reopened.gymCatalog().gyms.map(\.name) == ["Fixture gym"])
+        #expect(try reopened.workoutHistory().sessions.count == 1)
+        #expect(result.configuration == Self.configuration)
+        let previous = CoordinatedModelStore(trainingDirectory: result.previousCopy)
+        #expect(try previous.gymCatalog().gyms.map(\.name) == ["Local gym"])
+        let oldConfiguration = try Data(contentsOf: result.previousCopy.appendingPathComponent("configuration.json"))
+        #expect(try JSONDecoder().decode(BackupConfiguration.self, from: oldConfiguration) == priorConfiguration)
+    }
+
+    @Test func restoreFailuresLeaveLiveStoreUntouched() async throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = CoordinatedModelStore(trainingDirectory: directory)
+        _ = try store.createGym(name: "Original backup")
+        let snapshot = try BackupSnapshot(
+            store: store, configuration: Self.configuration, account: Self.account, date: Self.date)
+        _ = try store.createGym(name: "New local data")
+        let recovery = directory.appendingPathComponent("Recovery")
+        let transport = SimulatedPrivateBackupTransport(account: Self.account)
+        let manifest = try await PrivateBackupPublisher(transport: transport).publish(snapshot)
+        let restorer = PrivateBackupRestorer(transport: transport)
+        await transport.setFailure(.offline, on: .configuration)
+        await #expect(throws: PrivateBackupError.offline) {
+            try await restorer.restore(
+                manifest, trainingDirectory: directory, recoveryDirectory: recovery,
+                currentConfiguration: Self.configuration)
+        }
+        await transport.setFailure(nil)
+        await transport.replaceAsset(Data([1, 2, 3]), asset: .database, backupID: manifest.id, account: Self.account)
+        await #expect(throws: PrivateBackupError.corruptBackup) {
+            try await restorer.restore(
+                manifest, trainingDirectory: directory, recoveryDirectory: recovery,
+                currentConfiguration: Self.configuration)
+        }
+        let invalidData = Data([1, 2, 3])
+        let configuration = try snapshot.data(for: .configuration)
+        let invalid = BackupManifest(
+            id: UUID(), createdAt: Self.date, account: Self.account, formatVersion: 1, schemaVersion: 5,
+            assets: [.init(asset: .database, data: invalidData), .init(asset: .configuration, data: configuration)])
+        try await transport.upload(invalidData, asset: .database, backupID: invalid.id, account: Self.account)
+        try await transport.upload(configuration, asset: .configuration, backupID: invalid.id, account: Self.account)
+        try await transport.publish(invalid)
+        await #expect(throws: PrivateBackupError.corruptBackup) {
+            try await restorer.restore(
+                invalid, trainingDirectory: directory, recoveryDirectory: recovery,
+                currentConfiguration: Self.configuration)
+        }
+        #expect(try CoordinatedModelStore(trainingDirectory: directory).gymCatalog().gyms.count == 2)
+        #expect(!FileManager.default.fileExists(atPath: recovery.path))
     }
 
     @Test func interruptedUploadNeverPublishesIncompleteBackup() async throws {

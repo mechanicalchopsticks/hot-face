@@ -18,6 +18,31 @@ enum SQLiteBackup {
         }
     }
 
+    static func validate(at url: URL) throws {
+        // A downloaded WAL-mode store may not yet have sidecars. Open only the temporary
+        // copy read-write so SQLite can initialize them before checking its integrity.
+        try withDatabase(at: url, flags: SQLITE_OPEN_READWRITE) { database in
+            // A valid but empty SQLite file is not a SwiftData training store.
+            guard
+                try scalar(
+                    database, sql: "SELECT count(*) FROM sqlite_master WHERE name = 'Z_METADATA' AND type = 'table'")
+                    == "1",
+                try scalar(database, sql: "PRAGMA integrity_check") == "ok"
+            else { throw PrivateBackupError.corruptBackup }
+        }
+    }
+
+    private static func scalar(_ database: OpaquePointer, sql: String) throws -> String {
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
+            sqlite3_step(statement) == SQLITE_ROW, let value = sqlite3_column_text(statement, 0)
+        else { throw PrivateBackupError.corruptBackup }
+        let result = String(cString: value)
+        guard sqlite3_step(statement) == SQLITE_DONE else { throw PrivateBackupError.corruptBackup }
+        return result
+    }
+
     private static func withDatabase<T>(
         at url: URL, flags: Int32, _ operation: (OpaquePointer) throws -> T
     ) throws -> T {
