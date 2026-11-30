@@ -3,44 +3,67 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 60;
 	objects = {
 
 /* Begin PBXBuildFile section */
-		00000000000000000000009F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000009E /* Assets.xcassets */; };
+		00000000000000000000000F /* HotFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000004 /* HotFace.swift */; };
+		000000000000000000000010 /* SampleSet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006 /* SampleSet.swift */; };
+		000000000000000000000012 /* WorkoutSetWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000005 /* WorkoutSetWidget.swift */; };
+		000000000000000000000013 /* SampleSet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006 /* SampleSet.swift */; };
+		000000000000000000000015 /* WorkoutLiveActivity.appex in Embed App Extension */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* WorkoutLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		000000000000000000000024 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000022 /* Localizable.xcstrings */; };
+		000000000000000000000025 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000023 /* InfoPlist.xcstrings */; };
+		000000000000000000000026 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000022 /* Localizable.xcstrings */; };
+		000000000000000000000027 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000023 /* InfoPlist.xcstrings */; };
+		000000000000000000000034 /* WorkoutIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* WorkoutIntent.swift */; };
+		000000000000000000000035 /* WorkoutIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* WorkoutIntent.swift */; };
+		000000000000000000000037 /* WorkoutControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000036 /* WorkoutControls.swift */; };
+		000000000000000000000038 /* WorkoutControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000036 /* WorkoutControls.swift */; };
+		000000000000000000000041 /* HoldAudioProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000040 /* HoldAudioProbe.swift */; };
+		000000000000000000000043 /* HoldTrial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000042 /* HoldTrial.swift */; };
+		000000000000000000000045 /* Sounds/firstHold.wav in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000044 /* Sounds/firstHold.wav */; };
+		000000000000000000000047 /* Sounds/holdPause.wav in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000046 /* Sounds/holdPause.wav */; };
+		000000000000000000000049 /* Sounds/lastHold.wav in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000048 /* Sounds/lastHold.wav */; };
+		00000000000000000000004B /* Sounds/lastHoldComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004A /* Sounds/lastHoldComplete.wav */; };
+		00000000000000000000004D /* Sounds/restComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004C /* Sounds/restComplete.wav */; };
+		00000000000000000000004F /* Sounds/lastSetComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004E /* Sounds/lastSetComplete.wav */; };
+		000000000000000000000051 /* ProbeSetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000050 /* ProbeSetStore.swift */; };
+		000000000000000000000052 /* ProbeSetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000050 /* ProbeSetStore.swift */; };
+		000000000000000000000054 /* StorageTrial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* StorageTrial.swift */; };
+		000000000000000000000055 /* StorageTrial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* StorageTrial.swift */; };
+		000000000000000000000057 /* StorageTrialRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000056 /* StorageTrialRunner.swift */; };
+		000000000000000000000059 /* StorageTrialWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000058 /* StorageTrialWidget.swift */; };
+		000000000000000000000062 /* TrainingKit in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000060 /* TrainingKit */; };
+		000000000000000000000063 /* TrainingKit in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000061 /* TrainingKit */; };
+		000000000000000000000068 /* TrainingTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000067 /* TrainingTabView.swift */; };
 		00000000000000000000006A /* GymSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000069 /* GymSettingsView.swift */; };
 		00000000000000000000006C /* EquipmentEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006B /* EquipmentEditor.swift */; };
+		00000000000000000000006E /* TrainingStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006D /* TrainingStorage.swift */; };
+		00000000000000000000006F /* TrainingStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006D /* TrainingStorage.swift */; };
 		000000000000000000000071 /* InventoryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000070 /* InventoryEditor.swift */; };
 		000000000000000000000073 /* RoutinesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000072 /* RoutinesView.swift */; };
 		000000000000000000000075 /* ExerciseEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000074 /* ExerciseEditor.swift */; };
 		000000000000000000000077 /* ExerciseLoadEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000076 /* ExerciseLoadEditor.swift */; };
-		00000000000000000000006E /* TrainingStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006D /* TrainingStorage.swift */; };
-		00000000000000000000006F /* TrainingStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000006D /* TrainingStorage.swift */; };
-		000000000000000000000068 /* TrainingTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000067 /* TrainingTabView.swift */; };
-		FAB000000000000000000032 /* HistoryNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000031 /* HistoryNotesView.swift */; };
-		FAB000000000000000000022 /* PrescriptionChangesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000021 /* PrescriptionChangesView.swift */; };
-		FAB000000000000000000012 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000011 /* HistoryView.swift */; };
+		000000000000000000000081 /* Tests/CatalogDeletionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000080 /* Tests/CatalogDeletionUITests.swift */; };
+		000000000000000000000092 /* Tests/BandColorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000091 /* Tests/BandColorUITests.swift */; };
+		000000000000000000000094 /* Tests/RoutineEditorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000093 /* Tests/RoutineEditorUITests.swift */; };
 		00000000000000000000009D /* WorkoutSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000009C /* WorkoutSessionView.swift */; };
-		A1000000000000000000009D /* WorkoutAdjustmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000009C /* WorkoutAdjustmentView.swift */; };
+		00000000000000000000009F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000009E /* Assets.xcassets */; };
+		0000000000000000000000A1 /* Sounds/sideComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000A0 /* Sounds/sideComplete.wav */; };
 		10000000000000000000009D /* WorkoutRestPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000009C /* WorkoutRestPreview.swift */; };
+		20000000000000000000009D /* WorkoutRestCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000009C /* WorkoutRestCards.swift */; };
 		30000000000000000000009D /* WorkoutActiveHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000009C /* WorkoutActiveHold.swift */; };
 		40000000000000000000009D /* WorkoutReadyCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40000000000000000000009C /* WorkoutReadyCards.swift */; };
 		71000000000000000000009D /* FinishedWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71000000000000000000009C /* FinishedWorkoutView.swift */; };
-		20000000000000000000009D /* WorkoutRestCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000009C /* WorkoutRestCards.swift */; };
+		A1000000000000000000009D /* WorkoutAdjustmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000009C /* WorkoutAdjustmentView.swift */; };
+		A56000000000000000000002 /* SessionActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56000000000000000000001 /* SessionActivity.swift */; };
+		A56000000000000000000003 /* SessionActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56000000000000000000001 /* SessionActivity.swift */; };
+		B56000000000000000000002 /* HealthWorkoutController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B56000000000000000000001 /* HealthWorkoutController.swift */; };
 		C37892203B6E422BB34FE2F4 /* SupersetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D35B8D46EA45DC9A74106C /* SupersetEditor.swift */; };
-		000000000000000000000059 /* StorageTrialWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000058 /* StorageTrialWidget.swift */; };
-		000000000000000000000057 /* StorageTrialRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000056 /* StorageTrialRunner.swift */; };
-		000000000000000000000054 /* StorageTrial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* StorageTrial.swift */; };
-		000000000000000000000055 /* StorageTrial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000053 /* StorageTrial.swift */; };
-		000000000000000000000051 /* ProbeSetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000050 /* ProbeSetStore.swift */; };
-		000000000000000000000052 /* ProbeSetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000050 /* ProbeSetStore.swift */; };
-		00000000000000000000004F /* lastSetComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004E /* lastSetComplete.wav */; };
-		00000000000000000000004D /* restComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004C /* restComplete.wav */; };
-		00000000000000000000004B /* lastHoldComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004A /* lastHoldComplete.wav */; };
-		000000000000000000000049 /* lastHold.wav in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000048 /* lastHold.wav */; };
-		0000000000000000000000A1 /* sideComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000A0 /* sideComplete.wav */; };
-		000000000000000000000047 /* holdPause.wav in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000046 /* holdPause.wav */; };
-		000000000000000000000045 /* firstHold.wav in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000044 /* firstHold.wav */; };
+		FAB000000000000000000012 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000011 /* HistoryView.swift */; };
+		FAB000000000000000000022 /* PrescriptionChangesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000021 /* PrescriptionChangesView.swift */; };
+		FAB000000000000000000032 /* HistoryNotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000031 /* HistoryNotesView.swift */; };
 		00000000000000000000F111 /* rest-0.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000F110 /* rest-0.wav */; };
 		00000000000000000000E111 /* rest-0.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000F110 /* rest-0.wav */; };
 		00000000000000000000F10F /* rest-1.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000F10E /* rest-1.wav */; };
@@ -59,29 +82,6 @@
 		00000000000000000000E103 /* preparation-1.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000F102 /* preparation-1.wav */; };
 		00000000000000000000F101 /* preparation-2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000F100 /* preparation-2.wav */; };
 		00000000000000000000E101 /* preparation-2.wav in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000F100 /* preparation-2.wav */; };
-		000000000000000000000043 /* HoldTrial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000042 /* HoldTrial.swift */; };
-		000000000000000000000041 /* HoldAudioProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000040 /* HoldAudioProbe.swift */; };
-		000000000000000000000038 /* WorkoutControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000036 /* WorkoutControls.swift */; };
-		000000000000000000000037 /* WorkoutControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000036 /* WorkoutControls.swift */; };
-		A56000000000000000000003 /* SessionActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56000000000000000000001 /* SessionActivity.swift */; };
-		000000000000000000000035 /* WorkoutIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* WorkoutIntent.swift */; };
-		A56000000000000000000002 /* SessionActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56000000000000000000001 /* SessionActivity.swift */; };
-		000000000000000000000034 /* WorkoutIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* WorkoutIntent.swift */; };
-		000000000000000000000024 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000022 /* Localizable.xcstrings */; };
-		000000000000000000000025 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000023 /* InfoPlist.xcstrings */; };
-		000000000000000000000026 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000022 /* Localizable.xcstrings */; };
-		000000000000000000000027 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000023 /* InfoPlist.xcstrings */; };
-		B56000000000000000000002 /* HealthWorkoutController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B56000000000000000000001 /* HealthWorkoutController.swift */; };
-		00000000000000000000000F /* HotFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000004 /* HotFace.swift */; };
-		000000000000000000000010 /* SampleSet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006 /* SampleSet.swift */; };
-		000000000000000000000012 /* WorkoutSetWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000005 /* WorkoutSetWidget.swift */; };
-		000000000000000000000013 /* SampleSet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000006 /* SampleSet.swift */; };
-		000000000000000000000015 /* WorkoutLiveActivity.appex in Embed App Extension */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* WorkoutLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		000000000000000000000062 /* TrainingKit in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000060 /* TrainingKit */; };
-		000000000000000000000063 /* TrainingKit in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000061 /* TrainingKit */; };
-		000000000000000000000081 /* CatalogDeletionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000080 /* CatalogDeletionUITests.swift */; };
-		000000000000000000000092 /* BandColorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000091 /* BandColorUITests.swift */; };
-		000000000000000000000094 /* RoutineEditorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000093 /* RoutineEditorUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -92,7 +92,13 @@
 			remoteGlobalIDString = 000000000000000000000003;
 			remoteInfo = WorkoutLiveActivity;
 		};
-		000000000000000000000087 = {isa = PBXContainerItemProxy; containerPortal = 000000000000000000000001; proxyType = 1; remoteGlobalIDString = 000000000000000000000002; remoteInfo = HotFace; };
+		000000000000000000000087 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000000000002;
+			remoteInfo = HotFace;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -110,37 +116,55 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		00000000000000000000009E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		000000000000000000000004 /* HotFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotFace.swift; sourceTree = "<group>"; };
+		000000000000000000000005 /* WorkoutSetWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSetWidget.swift; sourceTree = "<group>"; };
+		000000000000000000000006 /* SampleSet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleSet.swift; sourceTree = "<group>"; };
+		000000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		000000000000000000000008 /* HotFace.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HotFace.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000009 /* WorkoutLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WorkoutLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000022 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		000000000000000000000023 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		000000000000000000000033 /* WorkoutIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutIntent.swift; sourceTree = "<group>"; };
+		000000000000000000000036 /* WorkoutControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutControls.swift; sourceTree = "<group>"; };
+		000000000000000000000040 /* HoldAudioProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldAudioProbe.swift; sourceTree = "<group>"; };
+		000000000000000000000042 /* HoldTrial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldTrial.swift; sourceTree = "<group>"; };
+		000000000000000000000044 /* Sounds/firstHold.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/firstHold.wav; sourceTree = "<group>"; };
+		000000000000000000000046 /* Sounds/holdPause.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/holdPause.wav; sourceTree = "<group>"; };
+		000000000000000000000048 /* Sounds/lastHold.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/lastHold.wav; sourceTree = "<group>"; };
+		00000000000000000000004A /* Sounds/lastHoldComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/lastHoldComplete.wav; sourceTree = "<group>"; };
+		00000000000000000000004C /* Sounds/restComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/restComplete.wav; sourceTree = "<group>"; };
+		00000000000000000000004E /* Sounds/lastSetComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/lastSetComplete.wav; sourceTree = "<group>"; };
+		000000000000000000000050 /* ProbeSetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProbeSetStore.swift; sourceTree = "<group>"; };
+		000000000000000000000053 /* StorageTrial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageTrial.swift; sourceTree = "<group>"; };
+		000000000000000000000056 /* StorageTrialRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageTrialRunner.swift; sourceTree = "<group>"; };
+		000000000000000000000058 /* StorageTrialWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageTrialWidget.swift; sourceTree = "<group>"; };
+		000000000000000000000067 /* TrainingTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingTabView.swift; sourceTree = "<group>"; };
 		000000000000000000000069 /* GymSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymSettingsView.swift; sourceTree = "<group>"; };
 		00000000000000000000006B /* EquipmentEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EquipmentEditor.swift; sourceTree = "<group>"; };
+		00000000000000000000006D /* TrainingStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingStorage.swift; sourceTree = "<group>"; };
 		000000000000000000000070 /* InventoryEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InventoryEditor.swift; sourceTree = "<group>"; };
 		000000000000000000000072 /* RoutinesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesView.swift; sourceTree = "<group>"; };
 		000000000000000000000074 /* ExerciseEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseEditor.swift; sourceTree = "<group>"; };
 		000000000000000000000076 /* ExerciseLoadEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseLoadEditor.swift; sourceTree = "<group>"; };
-		00000000000000000000006D /* TrainingStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingStorage.swift; sourceTree = "<group>"; };
-		000000000000000000000067 /* TrainingTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingTabView.swift; sourceTree = "<group>"; };
-		FAB000000000000000000031 /* HistoryNotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryNotesView.swift; sourceTree = "<group>"; };
-		FAB000000000000000000021 /* PrescriptionChangesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrescriptionChangesView.swift; sourceTree = "<group>"; };
-		FAB000000000000000000011 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		000000000000000000000080 /* Tests/CatalogDeletionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/CatalogDeletionUITests.swift; sourceTree = "<group>"; };
+		000000000000000000000082 /* HotFaceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HotFaceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000091 /* Tests/BandColorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/BandColorUITests.swift; sourceTree = "<group>"; };
+		000000000000000000000093 /* Tests/RoutineEditorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/RoutineEditorUITests.swift; sourceTree = "<group>"; };
 		00000000000000000000009C /* WorkoutSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionView.swift; sourceTree = "<group>"; };
-		A1000000000000000000009C /* WorkoutAdjustmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAdjustmentView.swift; sourceTree = "<group>"; };
+		00000000000000000000009E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0000000000000000000000A0 /* Sounds/sideComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/sideComplete.wav; sourceTree = "<group>"; };
 		10000000000000000000009C /* WorkoutRestPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutRestPreview.swift; sourceTree = "<group>"; };
+		20000000000000000000009C /* WorkoutRestCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutRestCards.swift; sourceTree = "<group>"; };
 		30000000000000000000009C /* WorkoutActiveHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutActiveHold.swift; sourceTree = "<group>"; };
 		40000000000000000000009C /* WorkoutReadyCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReadyCards.swift; sourceTree = "<group>"; };
 		71000000000000000000009C /* FinishedWorkoutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinishedWorkoutView.swift; sourceTree = "<group>"; };
-		20000000000000000000009C /* WorkoutRestCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutRestCards.swift; sourceTree = "<group>"; };
 		80D35B8D46EA45DC9A74106C /* SupersetEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupersetEditor.swift; sourceTree = "<group>"; };
-		000000000000000000000058 /* StorageTrialWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageTrialWidget.swift; sourceTree = "<group>"; };
-		000000000000000000000056 /* StorageTrialRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageTrialRunner.swift; sourceTree = "<group>"; };
-		000000000000000000000053 /* StorageTrial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageTrial.swift; sourceTree = "<group>"; };
-		000000000000000000000050 /* ProbeSetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProbeSetStore.swift; sourceTree = "<group>"; };
-		00000000000000000000004E /* lastSetComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/lastSetComplete.wav"; sourceTree = "<group>"; };
-		00000000000000000000004C /* restComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/restComplete.wav"; sourceTree = "<group>"; };
-		00000000000000000000004A /* lastHoldComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/lastHoldComplete.wav"; sourceTree = "<group>"; };
-		000000000000000000000048 /* lastHold.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/lastHold.wav"; sourceTree = "<group>"; };
-		0000000000000000000000A0 /* sideComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/sideComplete.wav"; sourceTree = "<group>"; };
-		000000000000000000000046 /* holdPause.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/holdPause.wav"; sourceTree = "<group>"; };
-		000000000000000000000044 /* firstHold.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/firstHold.wav"; sourceTree = "<group>"; };
+		A1000000000000000000009C /* WorkoutAdjustmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAdjustmentView.swift; sourceTree = "<group>"; };
+		A56000000000000000000001 /* SessionActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionActivity.swift; sourceTree = "<group>"; };
+		B56000000000000000000001 /* HealthWorkoutController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWorkoutController.swift; sourceTree = "<group>"; };
+		FAB000000000000000000011 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		FAB000000000000000000021 /* PrescriptionChangesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrescriptionChangesView.swift; sourceTree = "<group>"; };
+		FAB000000000000000000031 /* HistoryNotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryNotesView.swift; sourceTree = "<group>"; };
 		00000000000000000000F110 /* rest-0.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/rest-0.wav"; sourceTree = "<group>"; };
 		00000000000000000000F10E /* rest-1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/rest-1.wav"; sourceTree = "<group>"; };
 		00000000000000000000F10C /* rest-2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/rest-2.wav"; sourceTree = "<group>"; };
@@ -150,29 +174,25 @@
 		00000000000000000000F104 /* preparation-0.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/preparation-0.wav"; sourceTree = "<group>"; };
 		00000000000000000000F102 /* preparation-1.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/preparation-1.wav"; sourceTree = "<group>"; };
 		00000000000000000000F100 /* preparation-2.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "Sounds/preparation-2.wav"; sourceTree = "<group>"; };
-		000000000000000000000042 /* HoldTrial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HoldTrial.swift"; sourceTree = "<group>"; };
-		000000000000000000000040 /* HoldAudioProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HoldAudioProbe.swift"; sourceTree = "<group>"; };
-		000000000000000000000036 /* WorkoutControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutControls.swift; sourceTree = "<group>"; };
-		A56000000000000000000001 /* SessionActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionActivity.swift; sourceTree = "<group>"; };
-		000000000000000000000033 /* WorkoutIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutIntent.swift; sourceTree = "<group>"; };
-		000000000000000000000022 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
-		000000000000000000000023 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
-		B56000000000000000000001 /* HealthWorkoutController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWorkoutController.swift; sourceTree = "<group>"; };
-		000000000000000000000004 /* HotFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotFace.swift; sourceTree = "<group>"; };
-		000000000000000000000005 /* WorkoutSetWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSetWidget.swift; sourceTree = "<group>"; };
-		000000000000000000000006 /* SampleSet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleSet.swift; sourceTree = "<group>"; };
-		000000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		000000000000000000000008 /* HotFace.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HotFace.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		000000000000000000000009 /* WorkoutLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WorkoutLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		000000000000000000000080 /* CatalogDeletionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/CatalogDeletionUITests.swift; sourceTree = "<group>"; };
-		000000000000000000000082 /* HotFaceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HotFaceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		000000000000000000000091 /* BandColorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/BandColorUITests.swift; sourceTree = "<group>"; };
-		000000000000000000000093 /* RoutineEditorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/RoutineEditorUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		000000000000000000000064 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000062 /* TrainingKit in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
-		000000000000000000000065 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000063 /* TrainingKit in Frameworks */, ); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000064 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000062 /* TrainingKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000065 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000063 /* TrainingKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -211,13 +231,12 @@
 				000000000000000000000074 /* ExerciseEditor.swift */,
 				000000000000000000000076 /* ExerciseLoadEditor.swift */,
 				000000000000000000000056 /* StorageTrialRunner.swift */,
-				00000000000000000000004E /* lastSetComplete.wav */,
-				00000000000000000000004C /* restComplete.wav */,
-				00000000000000000000004A /* lastHoldComplete.wav */,
-				000000000000000000000048 /* lastHold.wav */,
-				0000000000000000000000A0 /* sideComplete.wav */,
-				000000000000000000000046 /* holdPause.wav */,
-				000000000000000000000044 /* firstHold.wav */,
+				00000000000000000000004E /* Sounds/lastSetComplete.wav */,
+				00000000000000000000004C /* Sounds/restComplete.wav */,
+				00000000000000000000004A /* Sounds/lastHoldComplete.wav */,
+				000000000000000000000048 /* Sounds/lastHold.wav */,
+				0000000000000000000000A0 /* Sounds/sideComplete.wav */,
+				000000000000000000000046 /* Sounds/holdPause.wav */,
 				00000000000000000000F110 /* rest-0.wav */,
 				00000000000000000000F10E /* rest-1.wav */,
 				00000000000000000000F10C /* rest-2.wav */,
@@ -227,6 +246,7 @@
 				00000000000000000000F104 /* preparation-0.wav */,
 				00000000000000000000F102 /* preparation-1.wav */,
 				00000000000000000000F100 /* preparation-2.wav */,
+				000000000000000000000044 /* Sounds/firstHold.wav */,
 				000000000000000000000042 /* HoldTrial.swift */,
 				000000000000000000000040 /* HoldAudioProbe.swift */,
 			);
@@ -266,9 +286,9 @@
 				00000000000000000000000C /* Shared */,
 				00000000000000000000000D /* WorkoutLiveActivity */,
 				00000000000000000000000A /* Products */,
-				000000000000000000000080 /* CatalogDeletionUITests.swift */,
-				000000000000000000000091 /* BandColorUITests.swift */,
-				000000000000000000000093 /* RoutineEditorUITests.swift */,
+				000000000000000000000080 /* Tests/CatalogDeletionUITests.swift */,
+				000000000000000000000091 /* Tests/BandColorUITests.swift */,
+				000000000000000000000093 /* Tests/RoutineEditorUITests.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -290,7 +310,9 @@
 				000000000000000000000018 /* PBXTargetDependency */,
 			);
 			name = HotFace;
-			packageProductDependencies = (000000000000000000000060 /* TrainingKit */, );
+			packageProductDependencies = (
+				000000000000000000000060 /* TrainingKit */,
+			);
 			productName = HotFace;
 			productReference = 000000000000000000000008 /* HotFace.app */;
 			productType = "com.apple.product-type.application";
@@ -308,17 +330,24 @@
 			dependencies = (
 			);
 			name = WorkoutLiveActivity;
-			packageProductDependencies = (000000000000000000000061 /* TrainingKit */, );
+			packageProductDependencies = (
+				000000000000000000000061 /* TrainingKit */,
+			);
 			productName = WorkoutLiveActivity;
 			productReference = 000000000000000000000009 /* WorkoutLiveActivity.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 		000000000000000000000083 /* HotFaceUITests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 000000000000000000000084;
-			buildPhases = (000000000000000000000085 /* Sources */, );
-			buildRules = ();
-			dependencies = (000000000000000000000086 /* HotFace */, );
+			buildConfigurationList = 000000000000000000000084 /* Build configuration list for PBXNativeTarget "HotFaceUITests" */;
+			buildPhases = (
+				000000000000000000000085 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				000000000000000000000086 /* PBXTargetDependency */,
+			);
 			name = HotFaceUITests;
 			productName = HotFaceUITests;
 			productReference = 000000000000000000000082 /* HotFaceUITests.xctest */;
@@ -341,8 +370,10 @@
 				Base,
 			);
 			mainGroup = 00000000000000000000000E;
+			packageReferences = (
+				000000000000000000000066 /* XCLocalSwiftPackageReference "../TrainingKit" */,
+			);
 			productRefGroup = 00000000000000000000000A /* Products */;
-			packageReferences = (000000000000000000000066 /* TrainingKit */, );
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -354,8 +385,50 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		000000000000000000000028 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000009F /* Assets.xcassets in Resources */, 000000000000000000000045 /* firstHold.wav in Resources */, 00000000000000000000F111 /* rest-0.wav in Resources */, 00000000000000000000F10F /* rest-1.wav in Resources */, 00000000000000000000F10D /* rest-2.wav in Resources */, 00000000000000000000F10B /* achievement-0.wav in Resources */, 00000000000000000000F109 /* achievement-1.wav in Resources */, 00000000000000000000F107 /* achievement-2.wav in Resources */, 00000000000000000000F105 /* preparation-0.wav in Resources */, 00000000000000000000F103 /* preparation-1.wav in Resources */, 00000000000000000000F101 /* preparation-2.wav in Resources */, 000000000000000000000047 /* holdPause.wav in Resources */, 0000000000000000000000A1 /* sideComplete.wav in Resources */, 000000000000000000000049 /* lastHold.wav in Resources */, 00000000000000000000004B /* lastHoldComplete.wav in Resources */, 00000000000000000000004D /* restComplete.wav in Resources */, 00000000000000000000004F /* lastSetComplete.wav in Resources */, 000000000000000000000024 /* Localizable.xcstrings in Resources */, 000000000000000000000025 /* InfoPlist.xcstrings in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
-		000000000000000000000029 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000E111 /* rest-0.wav in Resources */, 00000000000000000000E10F /* rest-1.wav in Resources */, 00000000000000000000E10D /* rest-2.wav in Resources */, 00000000000000000000E10B /* achievement-0.wav in Resources */, 00000000000000000000E109 /* achievement-1.wav in Resources */, 00000000000000000000E107 /* achievement-2.wav in Resources */, 00000000000000000000E105 /* preparation-0.wav in Resources */, 00000000000000000000E103 /* preparation-1.wav in Resources */, 00000000000000000000E101 /* preparation-2.wav in Resources */, 000000000000000000000026 /* Localizable.xcstrings in Resources */, 000000000000000000000027 /* InfoPlist.xcstrings in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000028 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000F111 /* rest-0.wav in Resources */,
+				00000000000000000000F10F /* rest-1.wav in Resources */,
+				00000000000000000000F10D /* rest-2.wav in Resources */,
+				00000000000000000000F10B /* achievement-0.wav in Resources */,
+				00000000000000000000F109 /* achievement-1.wav in Resources */,
+				00000000000000000000F107 /* achievement-2.wav in Resources */,
+				00000000000000000000F105 /* preparation-0.wav in Resources */,
+				00000000000000000000F103 /* preparation-1.wav in Resources */,
+				00000000000000000000F101 /* preparation-2.wav in Resources */,
+				00000000000000000000009F /* Assets.xcassets in Resources */,
+				000000000000000000000045 /* Sounds/firstHold.wav in Resources */,
+				000000000000000000000047 /* Sounds/holdPause.wav in Resources */,
+				0000000000000000000000A1 /* Sounds/sideComplete.wav in Resources */,
+				000000000000000000000049 /* Sounds/lastHold.wav in Resources */,
+				00000000000000000000004B /* Sounds/lastHoldComplete.wav in Resources */,
+				00000000000000000000004D /* Sounds/restComplete.wav in Resources */,
+				00000000000000000000004F /* Sounds/lastSetComplete.wav in Resources */,
+				000000000000000000000024 /* Localizable.xcstrings in Resources */,
+				000000000000000000000025 /* InfoPlist.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000029 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000E111 /* rest-0.wav in Resources */,
+				00000000000000000000E10F /* rest-1.wav in Resources */,
+				00000000000000000000E10D /* rest-2.wav in Resources */,
+				00000000000000000000E10B /* achievement-0.wav in Resources */,
+				00000000000000000000E109 /* achievement-1.wav in Resources */,
+				00000000000000000000E107 /* achievement-2.wav in Resources */,
+				00000000000000000000E105 /* preparation-0.wav in Resources */,
+				00000000000000000000E103 /* preparation-1.wav in Resources */,
+				00000000000000000000E101 /* preparation-2.wav in Resources */,
+				000000000000000000000026 /* Localizable.xcstrings in Resources */,
+				000000000000000000000027 /* InfoPlist.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -412,7 +485,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		000000000000000000000085 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000081 /* CatalogDeletionUITests.swift in Sources */, 000000000000000000000092 /* BandColorUITests.swift in Sources */, 000000000000000000000094 /* RoutineEditorUITests.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000085 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000081 /* Tests/CatalogDeletionUITests.swift in Sources */,
+				000000000000000000000092 /* Tests/BandColorUITests.swift in Sources */,
+				000000000000000000000094 /* Tests/RoutineEditorUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -421,17 +503,12 @@
 			target = 000000000000000000000003 /* WorkoutLiveActivity */;
 			targetProxy = 000000000000000000000017 /* PBXContainerItemProxy */;
 		};
-		000000000000000000000086 /* HotFace */ = {isa = PBXTargetDependency; target = 000000000000000000000002 /* HotFace */; targetProxy = 000000000000000000000087; };
+		000000000000000000000086 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 000000000000000000000002 /* HotFace */;
+			targetProxy = 000000000000000000000087 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
-
-/* Begin XCLocalSwiftPackageReference section */
-		000000000000000000000066 /* TrainingKit */ = {isa = XCLocalSwiftPackageReference; relativePath = ../TrainingKit; };
-/* End XCLocalSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		000000000000000000000060 /* TrainingKit */ = {isa = XCSwiftPackageProductDependency; package = 000000000000000000000066 /* TrainingKit */; productName = TrainingKit; };
-		000000000000000000000061 /* TrainingKit */ = {isa = XCSwiftPackageProductDependency; package = 000000000000000000000066 /* TrainingKit */; productName = TrainingKit; };
-/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
 		000000000000000000000019 /* Debug */ = {
@@ -443,9 +520,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = WUN3QZCHG9;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "HotFace";
-				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HotFace;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -467,9 +544,9 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = WUN3QZCHG9;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "HotFace";
-				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HotFace;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -492,7 +569,7 @@
 				DEVELOPMENT_TEAM = WUN3QZCHG9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = WorkoutLiveActivity/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "HotFace";
+				INFOPLIST_KEY_CFBundleDisplayName = HotFace;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -515,7 +592,7 @@
 				DEVELOPMENT_TEAM = WUN3QZCHG9;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = WorkoutLiveActivity/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "HotFace";
+				INFOPLIST_KEY_CFBundleDisplayName = HotFace;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -533,8 +610,8 @@
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				ONLY_ACTIVE_ARCH = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -560,6 +637,8 @@
 		000000000000000000000088 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				DEVELOPMENT_TEAM = WUN3QZCHG9;
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = ejemplo.entrenamiento.prueba.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -571,6 +650,8 @@
 		000000000000000000000089 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				DEVELOPMENT_TEAM = WUN3QZCHG9;
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = ejemplo.entrenamiento.prueba.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -609,8 +690,36 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		000000000000000000000084 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000088 /* Debug */, 000000000000000000000089 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		000000000000000000000084 /* Build configuration list for PBXNativeTarget "HotFaceUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000088 /* Debug */,
+				000000000000000000000089 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		000000000000000000000066 /* XCLocalSwiftPackageReference "../TrainingKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../TrainingKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		000000000000000000000060 /* TrainingKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000066 /* XCLocalSwiftPackageReference "../TrainingKit" */;
+			productName = TrainingKit;
+		};
+		000000000000000000000061 /* TrainingKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 000000000000000000000066 /* XCLocalSwiftPackageReference "../TrainingKit" */;
+			productName = TrainingKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 000000000000000000000001 /* Project object */;
 }

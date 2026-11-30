@@ -30,22 +30,6 @@
         }
       }
     },
-    "NSHealthUpdateUsageDescription" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HotFace uses workout permission to keep Lock Screen timers up to date while you train."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HotFace usa el permiso de entrenamientos para mantener actualizados los temporizadores en la pantalla bloqueada mientras entrenas."
-          }
-        }
-      }
-    },
     "NSAlarmKitUsageDescription" : {
       "comment" : "Privacy - Alarm Kit Usage Description",
       "localizations" : {
@@ -59,6 +43,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HotFace usa alarmas para avisarte al terminar la serie de prueba y el descanso con el iPhone bloqueado."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription" : {
+      "comment" : "Privacy - Health Update Usage Description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HotFace uses workout permission to keep Lock Screen timers up to date while you train."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HotFace usa el permiso de entrenamientos para mantener actualizados los temporizadores en la pantalla bloqueada mientras entrenas."
           }
         }
       }
