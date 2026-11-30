@@ -101,12 +101,32 @@
         }
       }
     },
+    "Add weight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir peso"
+          }
+        }
+      }
+    },
     "All exercises" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos los ejercicios"
+          }
+        }
+      }
+    },
+    "Available weights" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesos disponibles"
           }
         }
       }

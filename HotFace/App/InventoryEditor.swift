@@ -43,17 +43,22 @@ struct InventoryEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                ForEach($rows) { $row in
-                    HStack {
-                        TextField("Weight", text: $row.amount).keyboardType(.decimalPad)
-                        Picker("Weight unit", selection: $row.unit) {
-                            Text(verbatim: "kg").tag(ExerciseLoad.Unit.kg)
-                            Text(verbatim: "lb").tag(ExerciseLoad.Unit.lb)
-                        }.pickerStyle(.segmented).frame(width: 100)
+                Section("Available weights") {
+                    ForEach($rows) { $row in
+                        HStack(spacing: 16) {
+                            TextField("Weight", text: $row.amount)
+                                .keyboardType(.decimalPad).monospacedDigit()
+                            Picker("Weight unit", selection: $row.unit) {
+                                Text(verbatim: "kg").tag(ExerciseLoad.Unit.kg)
+                                Text(verbatim: "lb").tag(ExerciseLoad.Unit.lb)
+                            }.pickerStyle(.segmented).frame(width: 100)
+                        }.frame(minHeight: 36)
+                    }
+                    .onDelete { rows.remove(atOffsets: $0) }
+                    Button("Add weight", systemImage: "plus") {
+                        rows.append(Row(amount: "", unit: rows.last?.unit ?? .kg))
                     }
                 }
-                .onDelete { rows.remove(atOffsets: $0) }
-                Button("Add load", systemImage: "plus") { rows.append(Row(amount: "", unit: rows.last?.unit ?? .kg)) }
             }
             .navigationTitle(kind.title)
             .navigationBarTitleDisplayMode(.inline)
