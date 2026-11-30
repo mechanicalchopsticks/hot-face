@@ -10,6 +10,7 @@ public enum PrivateBackupError: Error, Equatable, Sendable {
     case accountChanged
     case offline
     case quotaExceeded
+    case backupInProgress
 }
 
 public struct BackupAccount: Codable, Hashable, Sendable {
@@ -91,6 +92,8 @@ public protocol PrivateBackupTransport: Sendable {
     func publish(_ manifest: BackupManifest) async throws
     func manifests(account: BackupAccount) async throws -> [BackupManifest]
     func download(asset: BackupManifest.Asset, backupID: UUID, account: BackupAccount) async throws -> Data
+    // Remove the manifest first, so interruption cannot expose a partly deleted backup.
+    func removeBackup(id: UUID, account: BackupAccount) async throws
 }
 
 public struct PrivateBackupPublisher: Sendable {

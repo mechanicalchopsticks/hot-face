@@ -92,13 +92,23 @@ actor SimulatedPrivateBackupTransport: PrivateBackupTransport {
         assets[account, default: [:]][backupID, default: [:]][asset] = data
     }
 
+    func removeBackup(id: UUID, account: BackupAccount) throws {
+        try verifyAccount(account)
+        published[account]?[id] = nil
+        assets[account]?[id] = nil
+    }
+
     func uploadedAssets(for id: UUID, account: BackupAccount) -> Set<BackupManifest.Asset> {
         Set(assets[account]?[id]?.keys.map { $0 } ?? [])
     }
 }
 
-private struct BackupTestClock: WorkoutClock {
-    let now: Date
+private final class BackupTestClock: WorkoutClock, @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Date
+    var now: Date { lock.withLock { value } }
+    init(now: Date) { value = now }
+    func advance() { lock.withLock { value = value.addingTimeInterval(60) } }
 }
 
 struct PrivateBackupTests {
@@ -145,7 +155,12 @@ struct PrivateBackupTests {
         let directory = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let transport = SimulatedPrivateBackupTransport(account: Self.account)
-        let coordinator = PrivateBackupCoordinator(transport: transport, clock: BackupTestClock(now: Self.date)) {
+        let clock = BackupTestClock(now: Self.date)
+        let coordinator = PrivateBackupCoordinator(
+            transport: transport,
+            binding: FileBackupAccountBinding(url: directory.appendingPathComponent("account.json")),
+            clock: clock
+        ) {
             account, date in
             try BackupSnapshot(
                 store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
@@ -153,6 +168,7 @@ struct PrivateBackupTests {
         }
         await coordinator.refresh()
         let first = try #require(await coordinator.status.latest)
+        clock.advance()
         _ = try CoordinatedModelStore(trainingDirectory: directory).createGym(name: "Offline gym")
         await transport.setFailure(.offline, on: .configuration)
         // The retry loop uses an injected sleeper so no real time has to elapse.
@@ -179,7 +195,11 @@ struct PrivateBackupTests {
         let directory = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let transport = SimulatedPrivateBackupTransport(account: Self.account)
-        let coordinator = PrivateBackupCoordinator(transport: transport, clock: BackupTestClock(now: Self.date)) {
+        let coordinator = PrivateBackupCoordinator(
+            transport: transport,
+            binding: FileBackupAccountBinding(url: directory.appendingPathComponent("account.json")),
+            clock: BackupTestClock(now: Self.date)
+        ) {
             account, date in
             try BackupSnapshot(
                 store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
@@ -206,7 +226,11 @@ struct PrivateBackupTests {
         let directory = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let transport = SimulatedPrivateBackupTransport(account: nil)
-        let coordinator = PrivateBackupCoordinator(transport: transport, clock: BackupTestClock(now: Self.date)) {
+        let coordinator = PrivateBackupCoordinator(
+            transport: transport,
+            binding: FileBackupAccountBinding(url: directory.appendingPathComponent("account.json")),
+            clock: BackupTestClock(now: Self.date)
+        ) {
             account, date in
             try BackupSnapshot(
                 store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
@@ -297,6 +321,135 @@ struct PrivateBackupTests {
         }
         #expect(try CoordinatedModelStore(trainingDirectory: directory).gymCatalog().gyms.count == 2)
         #expect(!FileManager.default.fileExists(atPath: recovery.path))
+    }
+
+    @Test func retentionKeepsPreviousCopiesUntilRenewalIsPublished() async throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = CoordinatedModelStore(trainingDirectory: directory)
+        let transport = SimulatedPrivateBackupTransport(account: Self.account)
+        let clock = BackupTestClock(now: Self.date)
+        let coordinator = PrivateBackupCoordinator(
+            transport: transport,
+            binding: FileBackupAccountBinding(url: directory.appendingPathComponent("account.json")),
+            clock: clock
+        ) { account, date in
+            try BackupSnapshot(
+                store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
+                account: account, date: date)
+        }
+        for index in 1...3 {
+            _ = try store.createGym(name: "Gym \(index)")
+            await coordinator.refresh()
+            clock.advance()
+        }
+        let previous = await coordinator.status.backups
+        #expect(previous.count == 3)
+        _ = try store.createGym(name: "Renewal")
+        await transport.setFailure(.offline, on: .configuration)
+        await coordinator.refresh()
+        #expect(await coordinator.status.backups == previous)
+        #expect(Set(try await transport.manifests(account: Self.account).map(\.id)) == Set(previous.map(\.id)))
+        await transport.setFailure(nil)
+        await coordinator.refresh()
+        let renewed = await coordinator.status.backups
+        #expect(renewed.count == 3)
+        #expect(Array(renewed.dropFirst()) == Array(previous.prefix(2)))
+        #expect(renewed.first?.id != previous.first?.id)
+        #expect(Set(try await transport.manifests(account: Self.account).map(\.id)) == Set(renewed.map(\.id)))
+    }
+
+    @Test func accountBindingSurvivesRelaunchAndDoesNotUploadFormerAccountData() async throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let otherDirectory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: otherDirectory) }
+        let bindingURL = directory.appendingPathComponent("account.json")
+        let other = BackupAccount(identifier: "account-b")
+        let transport = SimulatedPrivateBackupTransport(account: Self.account)
+        let clock = BackupTestClock(now: Self.date)
+        func reopen() -> PrivateBackupCoordinator {
+            PrivateBackupCoordinator(
+                transport: transport, binding: FileBackupAccountBinding(url: bindingURL), clock: clock
+            ) { account, date in
+                try BackupSnapshot(
+                    store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
+                    account: account, date: date)
+            }
+        }
+        _ = try CoordinatedModelStore(trainingDirectory: directory).createGym(name: "Account A gym")
+        let initial = reopen()
+        await initial.refresh()
+        let first = try #require(await initial.status.latest)
+        await transport.switchAccount(to: other)
+        let otherStore = CoordinatedModelStore(trainingDirectory: otherDirectory)
+        _ = try otherStore.createGym(name: "Account B gym")
+        let otherSnapshot = try BackupSnapshot(
+            store: otherStore, configuration: Self.configuration, account: other, date: Self.date)
+        let otherManifest = try await PrivateBackupPublisher(transport: transport).publish(otherSnapshot)
+        let relaunched = reopen()
+        await relaunched.refresh()
+        #expect(await relaunched.status.state == .accountChanged)
+        #expect(await relaunched.status.account == other)
+        #expect(await relaunched.status.backups == [otherManifest])
+        await #expect(throws: PrivateBackupError.accountChanged) {
+            try await transport.manifests(account: Self.account)
+        }
+        await #expect(throws: PrivateBackupError.accountChanged) {
+            try await PrivateBackupRestorer(transport: transport).restore(
+                first, trainingDirectory: directory, recoveryDirectory: directory.appendingPathComponent("Recovery"),
+                currentConfiguration: Self.configuration)
+        }
+        #expect(
+            try CoordinatedModelStore(trainingDirectory: directory).gymCatalog().gyms.first?.name == "Account A gym")
+        #expect(try await transport.manifests(account: other) == [otherManifest])
+        // An explicit restore from B, followed by authorization, permits B only.
+        _ = try await PrivateBackupRestorer(transport: transport).restore(
+            otherManifest, trainingDirectory: directory,
+            recoveryDirectory: directory.appendingPathComponent("Recovery"),
+            currentConfiguration: Self.configuration)
+        try await relaunched.authorizeCurrentAccount(other)
+        clock.advance()
+        await relaunched.refresh()
+        #expect(await relaunched.status.state == .upToDate)
+        #expect(try await FileBackupAccountBinding(url: bindingURL).load() == other)
+        #expect(
+            try CoordinatedModelStore(trainingDirectory: directory).gymCatalog().gyms.first?.name == "Account B gym")
+        await transport.switchAccount(to: Self.account)
+        await relaunched.refresh()
+        #expect(await relaunched.status.state == .accountChanged)
+        #expect(await relaunched.status.backups == [first])
+        #expect(try await transport.manifests(account: Self.account) == [first])
+    }
+
+    @Test func accountSwitchDuringUploadCannotPublishForEitherAccount() async throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = SimulatedPrivateBackupTransport(account: Self.account)
+        let other = BackupAccount(identifier: "account-b")
+        let coordinator = PrivateBackupCoordinator(
+            transport: transport,
+            binding: FileBackupAccountBinding(url: directory.appendingPathComponent("account.json")),
+            clock: BackupTestClock(now: Self.date)
+        ) { account, date in
+            try BackupSnapshot(
+                store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
+                account: account, date: date)
+        }
+        let pause = UploadPause()
+        await transport.pauseNextUpload(using: pause)
+        let backup = Task { await coordinator.refresh() }
+        await pause.waitUntilPaused()
+        await transport.switchAccount(to: other)
+        await pause.release()
+        await backup.value
+        #expect(await coordinator.status.state == .accountChanged)
+        #expect(await coordinator.status.backups.isEmpty)
+        await coordinator.refresh()
+        #expect(await coordinator.status.state == .accountChanged)
+        #expect(try await transport.manifests(account: other).isEmpty)
+        await transport.switchAccount(to: Self.account)
+        #expect(try await transport.manifests(account: Self.account).isEmpty)
     }
 
     @Test func interruptedUploadNeverPublishesIncompleteBackup() async throws {
