@@ -3,10 +3,34 @@ import Testing
 import TrainingDomain
 import TrainingRepositories
 
+private actor UploadPause {
+    private var started = false
+    private var waitingForStart: CheckedContinuation<Void, Never>?
+    private var waitingForRelease: CheckedContinuation<Void, Never>?
+
+    func pause() async {
+        started = true
+        waitingForStart?.resume()
+        waitingForStart = nil
+        await withCheckedContinuation { waitingForRelease = $0 }
+    }
+
+    func waitUntilPaused() async {
+        guard !started else { return }
+        await withCheckedContinuation { waitingForStart = $0 }
+    }
+
+    func release() {
+        waitingForRelease?.resume()
+        waitingForRelease = nil
+    }
+}
+
 actor SimulatedPrivateBackupTransport: PrivateBackupTransport {
     private var account: BackupAccount?
     private var failure: PrivateBackupError?
     private var failAsset: BackupManifest.Asset?
+    private var uploadPause: UploadPause?
     private var assets: [BackupAccount: [UUID: [BackupManifest.Asset: Data]]] = [:]
     private var published: [BackupAccount: [UUID: BackupManifest]] = [:]
 
@@ -17,6 +41,10 @@ actor SimulatedPrivateBackupTransport: PrivateBackupTransport {
         failAsset = asset
     }
 
+    fileprivate func pauseNextUpload(using pause: UploadPause) { uploadPause = pause }
+
+    func switchAccount(to account: BackupAccount?) { self.account = account }
+
     func currentAccount() throws -> BackupAccount {
         guard let account else { throw PrivateBackupError.accountUnavailable }
         return account
@@ -26,8 +54,13 @@ actor SimulatedPrivateBackupTransport: PrivateBackupTransport {
         guard try currentAccount() == requested else { throw PrivateBackupError.accountChanged }
     }
 
-    func upload(_ data: Data, asset: BackupManifest.Asset, backupID: UUID, account: BackupAccount) throws {
+    func upload(_ data: Data, asset: BackupManifest.Asset, backupID: UUID, account: BackupAccount) async throws {
         try verifyAccount(account)
+        if let pause = uploadPause {
+            uploadPause = nil
+            await pause.pause()
+            try verifyAccount(account)
+        }
         if let failure, failAsset == nil || failAsset == asset { throw failure }
         assets[account, default: [:]][backupID, default: [:]][asset] = data
     }
@@ -48,6 +81,10 @@ actor SimulatedPrivateBackupTransport: PrivateBackupTransport {
     func uploadedAssets(for id: UUID, account: BackupAccount) -> Set<BackupManifest.Asset> {
         Set(assets[account]?[id]?.keys.map { $0 } ?? [])
     }
+}
+
+private struct BackupTestClock: WorkoutClock {
+    let now: Date
 }
 
 struct PrivateBackupTests {
@@ -88,6 +125,91 @@ struct PrivateBackupTests {
         #expect(snapshot.manifest.createdAt == Self.date)
         #expect(snapshot.manifest.schemaVersion == BackupManifest.currentSchemaVersion)
         #expect(snapshot.manifest.assets.count == 2)
+    }
+
+    @Test func automaticallyRetriesOfflineAndPreservesConfirmedDateWhileTrainingContinues() async throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = SimulatedPrivateBackupTransport(account: Self.account)
+        let coordinator = PrivateBackupCoordinator(transport: transport, clock: BackupTestClock(now: Self.date)) {
+            account, date in
+            try BackupSnapshot(
+                store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
+                account: account, date: date)
+        }
+        await coordinator.refresh()
+        let first = try #require(await coordinator.status.latest)
+        _ = try CoordinatedModelStore(trainingDirectory: directory).createGym(name: "Offline gym")
+        await transport.setFailure(.offline, on: .configuration)
+        // The retry loop uses an injected sleeper so no real time has to elapse.
+        await coordinator.run { interval in
+            let status = await coordinator.status
+            if status.state == .offline {
+                #expect(interval == .seconds(60))
+                #expect(status.latest == first)
+                #expect(try await transport.manifests(account: Self.account) == [first])
+                _ = try CoordinatedModelStore(trainingDirectory: directory).createGym(name: "Second offline gym")
+                await transport.setFailure(nil)
+            } else {
+                #expect(interval == .seconds(900))
+                #expect(status.state == .upToDate)
+                #expect(status.latest?.id != first.id)
+                throw CancellationError()
+            }
+        }
+        #expect(try await transport.manifests(account: Self.account).count == 2)
+        #expect(try CoordinatedModelStore(trainingDirectory: directory).gymCatalog().gyms.count == 2)
+    }
+
+    @Test func localWritesContinueWhileTheTransportIsSuspended() async throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = SimulatedPrivateBackupTransport(account: Self.account)
+        let coordinator = PrivateBackupCoordinator(transport: transport, clock: BackupTestClock(now: Self.date)) {
+            account, date in
+            try BackupSnapshot(
+                store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
+                account: account, date: date)
+        }
+        let pause = UploadPause()
+        await transport.pauseNextUpload(using: pause)
+        let backup = Task { await coordinator.refresh() }
+        await pause.waitUntilPaused()
+        #expect(await coordinator.status.state == .pending)
+        let saved = Result {
+            try CoordinatedModelStore(trainingDirectory: directory).createGym(name: "While uploading")
+        }
+        await pause.release()
+        await backup.value
+        #expect(try saved.get().gyms.count == 1)
+        #expect(await coordinator.status.state == .pending)
+        #expect(await coordinator.status.latest != nil)
+        await coordinator.refresh()
+        #expect(await coordinator.status.state == .upToDate)
+    }
+
+    @Test func quotaAndMissingAccountDoNotReportAnUnconfirmedBackup() async throws {
+        let directory = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let transport = SimulatedPrivateBackupTransport(account: nil)
+        let coordinator = PrivateBackupCoordinator(transport: transport, clock: BackupTestClock(now: Self.date)) {
+            account, date in
+            try BackupSnapshot(
+                store: CoordinatedModelStore(trainingDirectory: directory), configuration: Self.configuration,
+                account: account, date: date)
+        }
+        await coordinator.refresh()
+        #expect(await coordinator.status.state == .accountUnavailable)
+        #expect(await coordinator.status.latest == nil)
+        await transport.switchAccount(to: Self.account)
+        await transport.setFailure(.quotaExceeded)
+        await coordinator.refresh()
+        #expect(await coordinator.status.state == .quotaExceeded)
+        #expect(await coordinator.status.latest == nil)
+        await transport.setFailure(nil)
+        await coordinator.refresh()
+        #expect(await coordinator.status.state == .upToDate)
+        #expect(await coordinator.status.latest != nil)
     }
 
     @Test func interruptedUploadNeverPublishesIncompleteBackup() async throws {
