@@ -817,6 +817,48 @@ final class RoutineEditorUITests: XCTestCase {
 
     }
 
+    func testHistoryShowsPlannedLoadForCorrectedAndSkippedSets() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        createDayWithExercises(in: app, names: ["Row"], sets: 2)
+        press("Row")
+        func revealAndPress(_ title: String) {
+            let field = button(title, in: app)
+            for _ in 0..<5 where !field.isHittable { app.swipeUp() }
+            tap(field)
+        }
+        revealAndPress("Equipment")
+        press("Selectorized machine")
+        revealAndPress("Usual load")
+        press("20 kg")
+        tap(app.navigationBars["Usual load"].buttons["BackButton"])
+        tap(app.navigationBars["Edit exercise"].buttons["BackButton"])
+        activateDayAndOpenTrain(in: app)
+        press("Day 1")
+        press("Continue workout")
+        allowWorkoutAccessIfRequested(app)
+        press("Complete set")
+        press("Correct set")
+        let field = app.textFields["Actual load"]
+        tap(field)
+        let existing = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count) + "15")
+        press("Save")
+        press("Close")
+        swipeWorkoutRow("Row", in: app)
+        press("Skip exercise")
+        openWorkoutListMenu(in: app)
+        press("Finish workout")
+        press("Finish workout")
+        press("Done")
+        press("History")
+        tap(app.buttons["historySession"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Skipped"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["15 kg"].exists)
+        XCTAssertEqual(app.staticTexts.matching(identifier: "20 kg").count, 2)
+    }
+
     func testUpcomingSetExerciseAndSupersetHeadingsInSpanish() {
         continueAfterFailure = false
         let app = XCUIApplication()
