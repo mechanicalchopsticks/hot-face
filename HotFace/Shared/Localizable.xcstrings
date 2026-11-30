@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld dumbbells" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mancuernas"
+          }
+        }
+      }
+    },
+    "1 dumbbell" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 mancuerna"
+          }
+        }
+      }
+    },
     "Active routine" : {
       "localizations" : {
         "es" : {
@@ -111,6 +131,26 @@
         }
       }
     },
+    "New" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva"
+          }
+        }
+      }
+    },
+    "New weight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peso nuevo"
+          }
+        }
+      }
+    },
     "No" : {
       "localizations" : {
         "es" : {
@@ -131,6 +171,16 @@
         }
       }
     },
+    "Previous" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anterior"
+          }
+        }
+      }
+    },
     "Rounds" : {
       "localizations" : {
         "es" : {
@@ -147,6 +197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rondas y descansos"
+          }
+        }
+      }
+    },
+    "Sets × reps" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series × reps"
           }
         }
       }

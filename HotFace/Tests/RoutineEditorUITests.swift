@@ -57,6 +57,67 @@ final class RoutineEditorUITests: XCTestCase {
             picker.label.contains("Conservative") || picker.value as? String == "Conservative", picker.debugDescription)
     }
 
+    func testReviewRecordedLoadAfterSelectingFromLongInventory() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let name = "Press de hombros"
+        func press(_ title: String) { tap(button(title, in: app)) }
+        func back(_ title: String) { tap(app.navigationBars[title].buttons["BackButton"]) }
+        func addPress() {
+            press("Añadir ejercicio")
+            enter(name, in: app.textFields["Nombre del ejercicio"])
+            let equipment = button("Equipos", in: app)
+            if !equipment.isHittable { app.swipeUp() }
+            tap(equipment)
+            press("Máquina selectora")
+        }
+        func capture(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        createDayWithExercises(in: app, names: [], sets: 1, spanish: true)
+        addPress()
+        press("Carga habitual")
+        let last = button("150 kg", in: app)
+        for _ in 0..<6 where !last.isHittable { app.swipeUp() }
+        tap(last)
+        XCTAssertTrue(last.isSelected)
+        let chosen = button("15 kg", in: app)
+        app.swipeDown()
+        app.swipeDown()
+        tap(chosen)
+        XCTAssertTrue(chosen.wait(for: \.isSelected, toEqual: true, timeout: 5), app.debugDescription)
+        app.swipeDown()
+        capture("Usual load grid")
+        back("Carga habitual")
+        back("Editar ejercicio")
+        openWorkoutInSpanish(app)
+        press("Completar serie")
+        press("Listo")
+        press("Rutinas")
+        press("Añadir rutina")
+        press("Añadir día")
+        addPress()
+        press("Revisar carga anterior")
+        XCTAssertTrue(app.staticTexts["15 kg"].exists)
+        press("Dejar sin definir")
+        press("Revisar carga anterior")
+        let field = app.textFields["Peso nuevo"]
+        tap(field)
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
+        XCTAssertFalse(button("Confirmar carga", in: app).isEnabled)
+        field.typeText("20")
+        capture("Previous load comparison")
+        press("Confirmar carga")
+        let usual = button("Carga habitual", in: app)
+        XCTAssertTrue(usual.waitForExistence(timeout: 5))
+        XCTAssertTrue(usual.label.contains("20 kg"), usual.label)
+        XCTAssertFalse(button("Revisar carga anterior", in: app).exists)
+    }
+
     func testWeightProgressionOffersAfterRelaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()
