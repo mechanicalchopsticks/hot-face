@@ -244,7 +244,6 @@ private struct HistorySessionDetail: View {
 struct HistorySetComparison: View {
     let exercise: WorkoutSummary.Exercise
     let groups: [SummarySetGroup]
-    let showsLoads: Bool
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -305,6 +304,10 @@ struct HistorySetComparison: View {
                 }
             }
             if exercise.prescription.perSide { Text("Per side").font(.caption) }
+            if let load = exercise.prescription.load.value {
+                RecordedLoadDetails(load: load)
+                if case .estimated = exercise.prescription.load { Text("Estimated load").font(.caption) }
+            }
         }.foregroundStyle(.secondary)
     }
 
@@ -312,7 +315,7 @@ struct HistorySetComparison: View {
         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
             if let performance = group.performance {
                 SummarySegments(performance: performance, showsIcons: false)
-                if showsLoads, let load = performance.load { RecordedLoadDetails(load: load) }
+                if let load = performance.load { RecordedLoadDetails(load: load) }
             } else {
                 Text(exercise.skipped ? "Skipped" : "Unperformed").foregroundStyle(.secondary)
             }

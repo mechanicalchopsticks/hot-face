@@ -131,7 +131,7 @@ struct SummaryExerciseCard: View {
                     if let equipment {
                         EquipmentName(equipment: equipment, gymID: gymID).font(.subheadline).foregroundStyle(.secondary)
                     }
-                    if hasSharedLoad, let load {
+                    if rate != nil, hasSharedLoad, let load {
                         RecordedLoadDetails(load: load).font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
@@ -146,7 +146,7 @@ struct SummaryExerciseCard: View {
                 if let color = exercise.prescription.bandColor {
                     LabeledContent("Band color") { BandColorLabel(color: color) }
                 }
-                HistorySetComparison(exercise: exercise, groups: groups, showsLoads: !hasSharedLoad)
+                HistorySetComparison(exercise: exercise, groups: groups)
             } else {
                 ForEach(groups.indices, id: \.self) { index in
                     let group = groups[index]
