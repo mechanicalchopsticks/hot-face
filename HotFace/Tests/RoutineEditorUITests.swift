@@ -1062,6 +1062,14 @@ final class RoutineEditorUITests: XCTestCase {
         func verifySavedFailure(spanish: Bool) {
             press("November 2026")
             press("Day 1")
+            let row = button("Push-up", in: app)
+            XCTAssertTrue(row.label.contains(spanish ? "4 × Fallo" : "4 × To failure"), row.label)
+            if spanish {
+                let capture = XCTAttachment(screenshot: app.screenshot())
+                capture.name = "Edit day with a failure exercise"
+                capture.lifetime = .keepAlways
+                add(capture)
+            }
             press("Push-up")
             XCTAssertTrue(failureOption(spanish: spanish).isSelected)
             XCTAssertFalse(app.steppers[spanish ? "Repeticiones: 10" : "Reps: 10"].exists)

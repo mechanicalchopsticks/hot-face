@@ -215,6 +215,36 @@ private enum EditorRoute: Hashable {
     case exercise(day: UUID, exercise: UUID)
 }
 
+private struct EditorNameCard: View {
+    let title: LocalizedStringKey
+    @Binding var name: String
+    let summary: String
+    @FocusState private var editingName: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                Spacer()
+                Button {
+                    editingName = true
+                } label: {
+                    Image(systemName: "pencil").frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(title))
+            }
+            .font(.subheadline.weight(.semibold))
+            TextField(title, text: $name)
+                .focused($editingName)
+                .font(.title.bold()).tint(.white).submitLabel(.done)
+            Text(verbatim: summary).font(.subheadline.weight(.medium))
+        }
+        .foregroundStyle(.white).padding(.vertical, 6)
+        .listRowBackground(Rectangle().fill(Color(red: 0.16, green: 0.30, blue: 0.75).gradient))
+    }
+}
+
 private struct RoutineEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -223,7 +253,6 @@ private struct RoutineEditor: View {
     let templates: [ManualRoutine]
     let activates: Bool
     @State private var openSessionID: UUID?
-    @FocusState private var editingName: Bool
     @State private var daysEditMode: EditMode = .inactive
     @State private var path: [EditorRoute] = []
     @State private var history: GymLoadHistory?
@@ -234,26 +263,9 @@ private struct RoutineEditor: View {
         NavigationStack(path: $path) {
             Form {
                 Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("Routine name")
-                            Spacer()
-                            Button {
-                                editingName = true
-                            } label: {
-                                Image(systemName: "pencil").frame(minWidth: 44, minHeight: 44)
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Routine name")
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        TextField("Routine name", text: $draft.plan.name)
-                            .focused($editingName)
-                            .font(.title.bold()).tint(.white).submitLabel(.done)
-                        Text(verbatim: routineTotals(draft.plan, locale: locale)).font(.subheadline.weight(.medium))
-                    }
-                    .foregroundStyle(.white).padding(.vertical, 6)
-                    .listRowBackground(Rectangle().fill(Color(red: 0.16, green: 0.30, blue: 0.75).gradient))
+                    EditorNameCard(
+                        title: "Routine name", name: $draft.plan.name,
+                        summary: routineTotals(draft.plan, locale: locale))
                 }
                 if draft.revision == 0 && draft.plan.days.isEmpty && !templates.isEmpty {
                     Menu("Copy from routine") {
@@ -392,14 +404,44 @@ private struct RoutineEditor: View {
         .navigationBarTitleDisplayMode(.large)
     }
 
+    private func exerciseRow(_ exercise: ExercisePrescription) -> some View {
+        let sets = draft.plan.setCount(for: exercise)
+        let segment = exercise.segments.count == 1 ? exercise.segments.first : nil
+        let symbol =
+            switch segment {
+            case .repetitions: "repeat"
+            case .seconds: "timer"
+            case .toFailure: "flag.checkered"
+            case nil: "square.stack"
+            }
+        let detail =
+            segment.map {
+                "\(sets.formatted(.number.locale(locale))) × \(workoutSegmentLabel($0, locale: locale))"
+            } ?? TrainingDisplayFormat.prescription(exercise, sets: sets, locale: locale)
+        return Label {
+            VStack(alignment: .leading, spacing: 3) {
+                Group {
+                    if exercise.name.isEmpty { Text("Unnamed exercise") } else { Text(verbatim: exercise.name) }
+                }.font(.body.weight(.semibold))
+                Text(verbatim: detail).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: symbol)
+        }.labelStyle(ExerciseEditorLabelStyle())
+    }
+
     private func dayEditor(_ day: Binding<RoutineDay>) -> some View {
         Form {
-            TextField("Day name", text: day.name)
+            Section {
+                EditorNameCard(
+                    title: "Day name", name: day.name,
+                    summary: exerciseCount(day.wrappedValue.exercises.count, locale: locale))
+            }
             ForEach(ExerciseGroupSection.sections(for: day.wrappedValue)) { section in
                 Section {
                     ForEach(section.exercises) { exercise in
                         NavigationLink(value: EditorRoute.exercise(day: day.wrappedValue.id, exercise: exercise.id)) {
-                            if exercise.name.isEmpty { Text("Unnamed exercise") } else { Text(verbatim: exercise.name) }
+                            exerciseRow(exercise)
                         }
                     }
                     .onMove { section.move($0, to: $1, in: &day.wrappedValue) }
@@ -412,26 +454,28 @@ private struct RoutineEditor: View {
                     }
                 }
             }
+            let supersets = Dictionary(
+                grouping: day.wrappedValue.exercises.compactMap { exercise in
+                    exercise.supersetID.map { (id: $0, name: exercise.name) }
+                }, by: \.id)
+            let groups = supersets.keys.sorted { $0.uuidString < $1.uuidString }
             Section {
                 Button("Add exercise", systemImage: "plus") {
                     let exercise = ExercisePrescription(name: "", segments: [.repetitions(10)])
                     day.wrappedValue.exercises.append(exercise)
                     path.append(.exercise(day: day.wrappedValue.id, exercise: exercise.id))
                 }
-            }
-            let supersets = Dictionary(
-                grouping: day.wrappedValue.exercises.compactMap { exercise in
-                    exercise.supersetID.map { (id: $0, name: exercise.name) }
-                }, by: \.id)
-            let groups = supersets.keys.sorted { $0.uuidString < $1.uuidString }
-            if day.wrappedValue.exercises.count >= 2 || !groups.isEmpty {
-                NavigationLink("Supersets") {
-                    SupersetEditor(
-                        day: day.wrappedValue, available: day.wrappedValue.exercises,
-                        defaultSets: draft.plan.defaultSets,
-                        roundRest: draft.plan.restBetweenSets, finalRest: draft.plan.restBetweenExercises,
-                        isWorkout: false
-                    ) { edit, _ in try day.wrappedValue.apply(edit, defaultSets: draft.plan.defaultSets) }
+                if day.wrappedValue.exercises.count >= 2 || !groups.isEmpty {
+                    NavigationLink {
+                        SupersetEditor(
+                            day: day.wrappedValue, available: day.wrappedValue.exercises,
+                            defaultSets: draft.plan.defaultSets,
+                            roundRest: draft.plan.restBetweenSets, finalRest: draft.plan.restBetweenExercises,
+                            isWorkout: false
+                        ) { edit, _ in try day.wrappedValue.apply(edit, defaultSets: draft.plan.defaultSets) }
+                    } label: {
+                        Label("Supersets", systemImage: "link")
+                    }
                 }
             }
             if !groups.isEmpty {
@@ -451,6 +495,7 @@ private struct RoutineEditor: View {
                 }
             }
         }
+        .listSectionSpacing(16)
         .navigationTitle("Edit day")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { EditButton() }
