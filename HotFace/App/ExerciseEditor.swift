@@ -436,6 +436,8 @@ extension ResistanceBandColor {
 
 private struct HistoricalLoadReview: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var editingWeight: Bool
     let previous: HistoricalLoad
     @Binding var exercise: ExercisePrescription
     let sets: Int
@@ -452,38 +454,129 @@ private struct HistoricalLoadReview: View {
 
     var body: some View {
         Form {
-            Section("Previous workout") {
-                LabeledContent("Date", value: TrainingDisplayFormat.date(previous.performedAt, locale: locale))
-                LabeledContent(
-                    "Prescription",
-                    value: TrainingDisplayFormat.prescription(
-                        previous.exercise, sets: previous.exercise.sets ?? 1, locale: locale))
-                if previous.exercise.perSide { Text("Per side") }
-                LabeledContent(
-                    previous.load.representation.title, value: TrainingDisplayFormat.load(previous.load, locale: locale)
-                )
-                if let station = previous.station { LabeledContent("Station", value: station) }
-                if let instructions = previous.exercise.instructions {
-                    LabeledContent("Instructions", value: instructions)
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: exercise.name).font(.headline)
+                        HStack {
+                            if previous.load.representation == .perImplement
+                                || (previous.load.representation == .combined && previous.load.implementCount > 1)
+                            {
+                                if previous.load.implementCount == 1 {
+                                    Text("1 dumbbell")
+                                } else {
+                                    Text("\(previous.load.implementCount) dumbbells")
+                                }
+                                Text("·").accessibilityHidden(true)
+                            }
+                            Text(previous.load.representation.title)
+                        }.font(.subheadline).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "dumbbell")
+                }.labelStyle(ExerciseEditorLabelStyle())
+            }
+            Section {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Previous prescription").font(.headline)
+                        prescription(previous.exercise, sets: previous.exercise.sets ?? 1)
+                        Text(verbatim: TrainingDisplayFormat.load(previous.load, locale: locale))
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("New prescription").font(.headline)
+                        prescription(exercise, sets: sets)
+                        weightField
+                    }
+                } else {
+                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 12) {
+                        GridRow {
+                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                            Text("Previous").accessibilityLabel("Previous prescription")
+                            Text("New").foregroundStyle(.tint).accessibilityLabel("New prescription")
+                        }.font(.subheadline.weight(.semibold))
+                        Divider().gridCellUnsizedAxes(.horizontal)
+                        GridRow {
+                            Text(prescriptionTitle).foregroundStyle(.secondary)
+                            prescription(previous.exercise, sets: previous.exercise.sets ?? 1)
+                            prescription(exercise, sets: sets)
+                        }
+                        Divider().gridCellUnsizedAxes(.horizontal)
+                        GridRow {
+                            Text("Weight").foregroundStyle(.secondary)
+                            Text(verbatim: TrainingDisplayFormat.load(previous.load, locale: locale))
+                            weightField
+                        }
+                    }.font(.subheadline).monospacedDigit().padding(.vertical, 6)
+                }
+            } footer: {
+                Label {
+                    HStack(spacing: 4) {
+                        Text("Previous workout")
+                        Text(verbatim: "·")
+                        Text(verbatim: TrainingDisplayFormat.date(previous.performedAt, locale: locale))
+                    }
+                } icon: {
+                    Image(systemName: "calendar")
                 }
             }
-            Section("New prescription") {
-                Text(verbatim: TrainingDisplayFormat.prescription(exercise, sets: sets, locale: locale))
-                if exercise.perSide { Text("Per side") }
-                HStack {
-                    TextField("Weight", text: $amount).keyboardType(.decimalPad)
-                    Text(verbatim: previous.load.unit.rawValue)
+            if previous.station != nil || previous.exercise.instructions != nil {
+                Section("Previous workout") {
+                    if let station = previous.station { LabeledContent("Station", value: station) }
+                    if let instructions = previous.exercise.instructions {
+                        LabeledContent("Instructions", value: instructions)
+                    }
                 }
+            }
+            Section {
                 let weight = TrainingDisplayFormat.parseWeight(amount, locale: locale)
-                Button("Confirm load") {
+                Button {
                     if let weight {
                         exercise.load = previous.confirmed(amount: weight)
                         dismiss()
                     }
-                }.disabled(weight == nil)
-                Button("Leave undefined") { dismiss() }
+                } label: {
+                    Text("Confirm load").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 34)
+                }.buttonStyle(.borderedProminent).disabled(weight == nil)
+                Button("Leave undefined") { dismiss() }.frame(maxWidth: .infinity)
             }
-        }.navigationTitle("Review previous load")
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
+        }
+        .listSectionSpacing(14)
+        .navigationTitle("Review previous load")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var prescriptionTitle: LocalizedStringKey {
+        if previous.exercise.segments.count == 1, case .repetitions = previous.exercise.segments.first,
+            exercise.segments.count == 1, case .repetitions = exercise.segments.first
+        {
+            return "Sets × reps"
+        }
+        return "Prescription"
+    }
+
+    private func prescription(_ item: ExercisePrescription, sets: Int) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(verbatim: TrainingDisplayFormat.prescription(item, sets: sets, locale: locale))
+            if item.perSide { Text("Per side").font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    private var weightField: some View {
+        HStack(spacing: 3) {
+            TextField("Weight", text: $amount)
+                .keyboardType(.decimalPad).focused($editingWeight)
+                .accessibilityLabel("New weight").accessibilityValue(
+                    Text(verbatim: "\(amount) \(previous.load.unit.rawValue)"))
+            Text(verbatim: previous.load.unit.rawValue)
+            Image(systemName: "pencil").font(.caption).foregroundStyle(.tint).accessibilityHidden(true)
+        }
+        .padding(.horizontal, 8).frame(minWidth: 78, minHeight: 44)
+        .background(Color(uiColor: .tertiarySystemFill), in: .rect(cornerRadius: 9))
+        .onTapGesture { editingWeight = true }
     }
 }
 
