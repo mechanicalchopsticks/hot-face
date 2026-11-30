@@ -743,6 +743,39 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(complete.wait(for: \.isHittable, toEqual: true, timeout: 15), app.debugDescription)
     }
 
+    func testSupersetRestCardsUpdateTheSelectionSummary() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        createDayWithExercises(in: app, names: ["Sentadilla", "Peso muerto rumano"], sets: 3, spanish: true)
+        tap(button("Superseries", in: app))
+        selectSupersetMembers(in: app, names: ["Sentadilla", "Peso muerto rumano"])
+        tap(button("Editar descansos", in: app))
+
+        let inherited = app.staticTexts.matching(identifier: "Se usa el descanso de la rutina.")
+        XCTAssertEqual(inherited.count, 2)
+        let custom = app.switches.matching(NSPredicate(format: "label CONTAINS[c] %@", "entre rondas")).firstMatch
+        custom.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let minutes = app.buttons["durationMinutes"].firstMatch
+        tap(minutes)
+        tap(app.buttons["3"].firstMatch)
+        XCTAssertEqual(inherited.count, 1)
+        let rests = XCTAttachment(screenshot: app.screenshot())
+        rests.name = "Superset rest cards"
+        rests.lifetime = .keepAlways
+        add(rests)
+        tap(app.navigationBars["Descansos de superserie"].buttons["BackButton"])
+        XCTAssertTrue(app.staticTexts["Entre rondas, 3:45"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Después de la superserie, 2:15"].exists)
+        let selection = XCTAttachment(screenshot: app.screenshot())
+        selection.name = "Superset selection"
+        selection.lifetime = .keepAlways
+        add(selection)
+        tap(button("Editar descansos", in: app))
+        custom.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(inherited.count, 2)
+        XCTAssertFalse(minutes.exists)
+    }
+
     func testCreateUsualSupersetAndDissolveForThisWorkout() {
         continueAfterFailure = false
         let app = XCUIApplication()

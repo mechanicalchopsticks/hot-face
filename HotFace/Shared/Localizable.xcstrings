@@ -81,6 +81,16 @@
         }
       }
     },
+    "Customize" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizar"
+          }
+        }
+      }
+    },
     "Edit rests" : {
       "localizations" : {
         "es" : {
@@ -137,6 +147,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rondas y descansos"
+          }
+        }
+      }
+    },
+    "Uses the routine rest." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usa el descanso de la rutina."
           }
         }
       }
