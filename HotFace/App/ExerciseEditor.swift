@@ -118,7 +118,8 @@ struct ExerciseEditor: View {
                     equipment.kind != .band || !equipment.availableLoads.isEmpty || exercise.load.value != nil
                 {
                     NavigationLink {
-                        ExerciseLoadEditor(load: $exercise.load, gym: gym, equipment: equipment)
+                        ExerciseLoadEditor(
+                            exerciseName: exercise.name, load: $exercise.load, gym: gym, equipment: equipment)
                     } label: {
                         LabeledContent {
                             if let load = exercise.load.value {
