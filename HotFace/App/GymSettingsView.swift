@@ -17,6 +17,7 @@ struct GymSettingsView: View {
     let startRoutine: (UUID) -> Void
     @State private var model = GymSettingsModel()
     @State private var addingGym = false
+    @State private var showingBackupPreview = false
     @State private var path: [UUID] = []
     @State private var loadFailed = false
 
@@ -76,6 +77,11 @@ struct GymSettingsView: View {
                             }
                         }
                         Section("Training") { WeightProgressionPicker(showsScope: true) }
+                        if ProcessInfo.processInfo.environment["HOTFACE_BACKUP_PREVIEW"] == "1" {
+                            Section {
+                                Button("Backup and restore", systemImage: "icloud") { showingBackupPreview = true }
+                            }
+                        }
                     }
                     .listSectionSpacing(14)
                     .toolbar {
@@ -105,6 +111,7 @@ struct GymSettingsView: View {
                     }
                 }
             }
+            .sheet(isPresented: $showingBackupPreview) { BackupPreviewView() }
             .sheet(isPresented: $addingGym) {
                 GymNameEditor(title: "Add gym") { name in
                     try model.update { try $0.createGym(name: name) }

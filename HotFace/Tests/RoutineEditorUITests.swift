@@ -7,6 +7,60 @@ final class RoutineEditorUITests: XCTestCase {
     func testCustomSetCountInEnglish() { verifyCustomSetCount(spanish: false) }
     func testCustomSetCountInSpanish() { verifyCustomSetCount(spanish: true) }
 
+    func testBackupPreviewSelectsConfirmedBackupAndKeepsAccountsSeparate() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["HOTFACE_UI_TEST_STORE_ID"] = UUID().uuidString
+        app.launchEnvironment["HOTFACE_BACKUP_PREVIEW"] = "1"
+        launch(app, spanish: false)
+        tap(button("Settings", in: app))
+        tap(button("Backup and restore", in: app))
+        let latest = app.buttons["latestBackup"]
+        let previous = app.buttons["previousBackup"]
+        let restore = button("Restore selected backup", in: app)
+        let state = app.buttons["backupSampleState"]
+        XCTAssertTrue(latest.waitForExistence(timeout: 8))
+        XCTAssertTrue(previous.exists)
+        XCTAssertFalse(restore.isEnabled)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Backup preview — confirmed copies"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        tap(previous)
+        XCTAssertTrue(restore.isEnabled)
+        tap(restore)
+        XCTAssertTrue(app.alerts["Restore this backup?"].waitForExistence(timeout: 5))
+        tap(app.alerts.buttons["Cancel"])
+        tap(restore)
+        tap(app.alerts.buttons["Restore"])
+        XCTAssertTrue(app.alerts["Sample restore confirmed"].waitForExistence(timeout: 5))
+        tap(app.alerts.buttons["OK"])
+        tap(state)
+        tap(button("Backup pending", in: app))
+        XCTAssertTrue(latest.exists)
+        XCTAssertFalse(restore.isEnabled)
+        tap(state)
+        tap(button("Offline — waiting to retry", in: app))
+        XCTAssertTrue(latest.exists)
+        XCTAssertFalse(latest.isEnabled)
+        XCTAssertFalse(restore.isEnabled)
+        tap(state)
+        tap(button("iCloud storage full", in: app))
+        XCTAssertTrue(latest.exists)
+        tap(state)
+        tap(button("No iCloud account", in: app))
+        XCTAssertFalse(latest.exists)
+        XCTAssertFalse(restore.isEnabled)
+        tap(state)
+        tap(button("Account changed", in: app))
+        let account = app.descendants(matching: .any)["backupAccount"].firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 5))
+        XCTAssertEqual(account.value as? String, "account-b@example.com")
+        XCTAssertFalse(latest.exists)
+        XCTAssertTrue(app.staticTexts["No backups for this account"].exists)
+        XCTAssertFalse(restore.isEnabled)
+    }
+
     func testGymProfileReflectsEditedInventoryAndEquipment() {
         continueAfterFailure = false
         let app = XCUIApplication()

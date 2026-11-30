@@ -4,6 +4,266 @@
     "" : {
 
     },
+    "Account changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta cambiada"
+          }
+        }
+      }
+    },
+    "Backup and restore" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respaldo y restauración"
+          }
+        }
+      }
+    },
+    "Backup pending" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respaldo pendiente"
+          }
+        }
+      }
+    },
+    "Backup status" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado del respaldo"
+          }
+        }
+      }
+    },
+    "Last confirmed backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último respaldo confirmado"
+          }
+        }
+      }
+    },
+    "Latest backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respaldo más reciente"
+          }
+        }
+      }
+    },
+    "No backups for this account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay respaldos para esta cuenta"
+          }
+        }
+      }
+    },
+    "No confirmed backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin respaldo confirmado"
+          }
+        }
+      }
+    },
+    "No iCloud account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin cuenta de iCloud"
+          }
+        }
+      }
+    },
+    "No local data was changed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se modificaron los datos locales."
+          }
+        }
+      }
+    },
+    "Not signed in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin iniciar sesión"
+          }
+        }
+      }
+    },
+    "Offline — waiting to retry" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión — esperando para reintentar"
+          }
+        }
+      }
+    },
+    "Replace local data with the backup from %@ in %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Reemplazar los datos locales con el respaldo del %1$@ de %2$@?"
+          }
+        }
+      }
+    },
+    "Restore" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar"
+          }
+        }
+      }
+    },
+    "Restore from backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar desde un respaldo"
+          }
+        }
+      }
+    },
+    "Restore selected backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar respaldo seleccionado"
+          }
+        }
+      }
+    },
+    "Restore this backup?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restaurar este respaldo?"
+          }
+        }
+      }
+    },
+    "Sample data only. Nothing is uploaded or restored." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo datos de ejemplo. No se sube ni restaura nada."
+          }
+        }
+      }
+    },
+    "Sample restore confirmed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restauración de ejemplo confirmada"
+          }
+        }
+      }
+    },
+    "Sample state" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado de ejemplo"
+          }
+        }
+      }
+    },
+    "The backup will be validated before replacing local data. A failed restore keeps your current data." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se validará el respaldo antes de reemplazar los datos locales. Si falla la restauración, tus datos actuales se conservan."
+          }
+        }
+      }
+    },
+    "Training stays available while a backup is pending or unavailable." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes seguir entrenando mientras un respaldo está pendiente o no está disponible."
+          }
+        }
+      }
+    },
+    "Up to date" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al día"
+          }
+        }
+      }
+    },
+    "iCloud account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de iCloud"
+          }
+        }
+      }
+    },
+    "iCloud backup" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respaldo de iCloud"
+          }
+        }
+      }
+    },
+    "iCloud storage full" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almacenamiento de iCloud lleno"
+          }
+        }
+      }
+    },
     "·" : {
 
     },
