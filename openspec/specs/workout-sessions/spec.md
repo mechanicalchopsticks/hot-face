@@ -159,6 +159,22 @@ Train SHALL provide the single exercise list for an open workout, show exercise 
 - **WHEN** one superset occupies the entire group
 - **THEN** the section heading identifies the group as a superset
 
+#### Scenario: Preview a workout exercise
+- **WHEN** the user holds an exercise row in the workout list outside edit mode or invokes its accessible details action
+- **THEN** an expandable, scrollable half-height sheet shows that exercise’s name, set progress and prescription with the same details as the next-exercise card, including when another exercise or superset member is next
+- **AND** opening and dismissing the sheet preserves workout progress and selection
+- **AND** dragging in edit mode continues to reorder exercises
+
+#### Scenario: Act from an exercise preview
+- **WHEN** an exercise has swipe actions
+- **THEN** its preview offers the same commands as labeled buttons, including restore for a skipped exercise
+- **AND** invoking a command closes the sheet and updates the workout list
+
+#### Scenario: Inspect an exercise without actions
+- **WHEN** the user previews a completed exercise or a pending exercise during a set timer
+- **THEN** its information remains available without action buttons
+- **AND** completed and skipped exercises show their respective statuses
+
 #### Scenario: Return to an open workout
 - **WHEN** the user hides completed exercises and then restores them
 - **THEN** completed entries reappear checked and the session retains its progress and order

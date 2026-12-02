@@ -75,6 +75,10 @@ public struct OpenWorkout: Identifiable, Sendable {
     }
 
     private let performedNumbers: [UUID: Set<Int>]
+    public func completedSetCount(for exerciseID: UUID) -> Int {
+        performedNumbers[exerciseID]?.count ?? 0
+    }
+
     public var roundMembers: [RoundMember] {
         guard let current = nextSet, let group = current.exercise.supersetID, let round = nextSupersetRound else {
             return []

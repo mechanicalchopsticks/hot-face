@@ -340,7 +340,7 @@ final class RoutineEditorUITests: XCTestCase {
         toggleFilter()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
         toggleFilter()
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
         press("Edit")
         let curl = app.cells.containing(.staticText, identifier: "Curl").firstMatch
         XCTAssertEqual(app.staticTexts.matching(identifier: "Upper").count, 1)
@@ -443,6 +443,56 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(resume.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         press("Continue workout")
         XCTAssertEqual(app.staticTexts["workoutSetName"].label, "Row")
+    }
+
+    private func previewExercise(_ name: String, in app: XCUIApplication) {
+        app.staticTexts[name].firstMatch.press(forDuration: 0.8)
+        XCTAssertTrue(app.navigationBars["Exercise details"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["exercisePeekName"].label, name)
+    }
+
+    func testPreviewSupersetMemberAndRestoreSkippedExerciseAtLargeTextSize() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+        createDayWithExercises(in: app, names: ["Row", "Press", "Curl"], sets: 1)
+        press("Supersets")
+        selectSupersetMembers(in: app)
+        press("Create superset")
+        activateDayAndOpenTrain(in: app)
+        press("Day 1")
+        previewExercise("Press", in: app)
+        XCTAssertTrue(app.staticTexts["Sets completed: 0 of 1"].exists)
+        press("Close")
+        press("Continue workout")
+        allowWorkoutAccessIfRequested(app)
+        XCTAssertEqual(app.staticTexts["workoutSetName"].label, "Row")
+        press("Complete set")
+        press("Close")
+        previewExercise("Row", in: app)
+        XCTAssertTrue(app.staticTexts["Completed"].exists)
+        XCTAssertTrue(app.staticTexts["Sets completed: 1 of 1"].exists)
+        XCTAssertFalse(button("Skip exercise", in: app).exists)
+        press("Close")
+
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        if !app.staticTexts["Curl"].isHittable { app.swipeUp() }
+        previewExercise("Curl", in: app)
+        for title in ["Select exercise", "Postpone exercise", "Skip exercise"] {
+            let action = button(title, in: app)
+            for _ in 0..<6 where !action.isHittable { app.swipeUp() }
+            XCTAssertTrue(action.isHittable)
+        }
+        press("Skip exercise")
+        XCTAssertTrue(app.navigationBars["Exercise details"].waitForNonExistence(timeout: 5))
+        previewExercise("Curl", in: app)
+        XCTAssertTrue(app.staticTexts["Skipped"].exists)
+        let restore = button("Restore exercise", in: app)
+        for _ in 0..<6 where !restore.isHittable { app.swipeUp() }
+        tap(restore)
+        XCTAssertTrue(app.navigationBars["Exercise details"].waitForNonExistence(timeout: 5))
     }
 
     func testAdjustExerciseTilesSaveTheSelectedCounts() {
@@ -1496,6 +1546,12 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Hold 1 of 1"].waitForExistence(timeout: 5))
         press("Pause")
         XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 2))
+        press("Close")
+        previewExercise("Plank", in: app)
+        for title in ["Select exercise", "Postpone exercise", "Skip exercise", "Restore exercise"] {
+            XCTAssertFalse(button(title, in: app).exists)
+        }
+        press("Close")
         app.terminate()
         launch(app, spanish: true)
         press("Continuar entrenamiento")
