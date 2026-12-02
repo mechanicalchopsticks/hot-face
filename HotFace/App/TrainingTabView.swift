@@ -455,6 +455,12 @@ private struct SessionExerciseRows: View {
         let day = workout.prescription.day
         let completed = Set(day.exercises.map(\.id)).subtracting(pending).subtracting(workout.skippedExerciseIDs)
         let blocks = SessionExerciseBlock.blocks(in: day)
+        let allSections = ExerciseGroupSection.sections(
+            for: RoutineDay(name: "", exercises: blocks.map { $0.exercises[0] }))
+        let wholeSupersetAnchors = Set(
+            allSections.compactMap { section in
+                section.exercises.count == 1 ? section.exercises.first?.id : nil
+            })
         let visible = blocks.filter { !hidesCompleted || $0.exercises.contains { !completed.contains($0.id) } }
         let byAnchor = Dictionary(uniqueKeysWithValues: visible.map { ($0.id, $0) })
         let sections = ExerciseGroupSection.sections(
@@ -481,17 +487,23 @@ private struct SessionExerciseRows: View {
         if editMode?.wrappedValue.isEditing == true {
             ForEach(sections) { section in
                 let group = section.exercises.compactMap { byAnchor[$0.id] }
-                let supersetSection = group.count == 1 && group[0].exercises.count > 1
+                let supersetSection =
+                    group.count == 1 && group[0].exercises.count > 1 && wholeSupersetAnchors.contains(group[0].id)
                 Section {
                     ForEach(group) { block in
-                        VStack(alignment: .leading, spacing: 6) {
-                            if block.exercises.count > 1 && !supersetSection { supersetLabel }
-                            ForEach(block.exercises) { exercise in
-                                if !hidesCompleted || !completed.contains(exercise.id) {
-                                    memberLabel(exercise, completed: completed.contains(exercise.id))
+                        let partial = block.exercises.count > 1 && !supersetSection
+                        bracketedRow(partial: partial, first: true, last: true) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                if partial { supersetLabel }
+                                ForEach(block.exercises) { exercise in
+                                    if !hidesCompleted || !completed.contains(exercise.id) {
+                                        memberLabel(
+                                            exercise, completed: completed.contains(exercise.id),
+                                            partialSuperset: partial)
+                                    }
                                 }
                             }
-                        }.listRowInsets(rowInsets)
+                        }
                     }
                     .onMove { offsets, destination in
                         let ids = group.map(\.id)
@@ -506,18 +518,23 @@ private struct SessionExerciseRows: View {
         } else {
             ForEach(sections) { section in
                 let group = section.exercises.compactMap { byAnchor[$0.id] }
-                let supersetSection = group.count == 1 && group[0].exercises.count > 1
+                let supersetSection =
+                    group.count == 1 && group[0].exercises.count > 1 && wholeSupersetAnchors.contains(group[0].id)
                 Section {
                     ForEach(group) { block in
                         let members = block.exercises.filter { !hidesCompleted || !completed.contains($0.id) }
+                        let partial = block.exercises.count > 1 && !supersetSection
                         ForEach(members) { exercise in
-                            VStack(alignment: .leading, spacing: 3) {
-                                if block.exercises.count > 1 && !supersetSection && exercise.id == members.first?.id {
-                                    supersetLabel
+                            let first = exercise.id == members.first?.id
+                            bracketedRow(partial: partial, first: first, last: exercise.id == members.last?.id) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    if partial && first {
+                                        supersetLabel
+                                    }
+                                    memberLabel(
+                                        exercise, completed: completed.contains(exercise.id), partialSuperset: partial)
                                 }
-                                memberLabel(exercise, completed: completed.contains(exercise.id))
                             }
-                            .listRowInsets(rowInsets)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if pending.contains(exercise.id), workout.timer == nil {
                                     Button {
@@ -570,11 +587,44 @@ private struct SessionExerciseRows: View {
 
     private let rowInsets = EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16)
 
-    private var supersetLabel: some View {
-        Label("Superset", systemImage: "link").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+    private var supersetColor: Color {
+        colorScheme == .dark ? Color(red: 0.76, green: 0.69, blue: 1) : Color(red: 0.40, green: 0.29, blue: 0.65)
     }
 
-    private func memberLabel(_ exercise: ExercisePrescription, completed: Bool) -> some View {
+    @ViewBuilder
+    private func bracketedRow<Content: View>(
+        partial: Bool, first: Bool, last: Bool, @ViewBuilder content: () -> Content
+    ) -> some View {
+        if partial {
+            content()
+                .padding(.vertical, 5)
+                .padding(.leading, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .leading) {
+                    GeometryReader { geometry in
+                        Path { path in
+                            let endInset: CGFloat = 10
+                            let top: CGFloat = first ? endInset : 0
+                            let bottom = geometry.size.height - (last ? endInset : 0)
+                            path.move(to: CGPoint(x: first ? 7 : 1, y: top))
+                            path.addLine(to: CGPoint(x: 1, y: top))
+                            path.addLine(to: CGPoint(x: 1, y: bottom))
+                            if last { path.addLine(to: CGPoint(x: 7, y: bottom)) }
+                        }.stroke(supersetColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    }.frame(width: 8).allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: rowInsets.leading, bottom: 0, trailing: 16))
+        } else {
+            content().listRowInsets(rowInsets)
+        }
+    }
+
+    private var supersetLabel: some View {
+        Label("Superset", systemImage: "link").font(.caption.weight(.semibold)).foregroundStyle(supersetColor)
+            .accessibilityHidden(true)
+    }
+
+    private func memberLabel(_ exercise: ExercisePrescription, completed: Bool, partialSuperset: Bool) -> some View {
         let skipped = workout.skippedExerciseIDs.contains(exercise.id)
         let next = workout.nextSet.flatMap { $0.exercise.id == exercise.id ? $0 : nil }
         let highlight = colorScheme == .dark ? Color.cyan : workoutListBlue
@@ -601,6 +651,7 @@ private struct SessionExerciseRows: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: exercise.name).font(.body.weight(next == nil ? .medium : .bold))
                         .foregroundStyle(completed || skipped ? .secondary : .primary)
+                        .accessibilityValue(Text("Superset"), isEnabled: partialSuperset)
                     Text(verbatim: detail(for: exercise)).font(.subheadline.monospacedDigit()).foregroundStyle(
                         .secondary)
                 }.frame(maxWidth: .infinity, alignment: .leading)

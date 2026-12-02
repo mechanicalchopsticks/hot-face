@@ -149,6 +149,16 @@ Train SHALL provide the single exercise list for an open workout, show exercise 
 - **THEN** each row shows the exercise prescription and any assigned load, and the next exercise shows its set number
 - **AND** swiping a pending row while no set timer is active reveals icon buttons with accessible names for selecting, postponing and skipping the exercise
 
+#### Scenario: Identify supersets in the exercise list
+- **WHEN** a superset occupies part of a group in the workout list or its edit mode
+- **THEN** a labeled bracket spans its first through last visible member, including when only one member is visible
+- **AND** each visible member is identified as a superset exercise for VoiceOver
+- **AND** the bracket ends before the next independent exercise or superset, with both ends visible inside the rounded section at standard and accessibility text sizes
+
+#### Scenario: Identify a whole-group superset
+- **WHEN** one superset occupies the entire group
+- **THEN** the section heading identifies the group as a superset
+
 #### Scenario: Return to an open workout
 - **WHEN** the user hides completed exercises and then restores them
 - **THEN** completed entries reappear checked and the session retains its progress and order
