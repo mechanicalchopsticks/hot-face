@@ -938,6 +938,41 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertFalse(minutes.exists)
     }
 
+    func testPartialSupersetIdentifiesEachVisibleMember() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func press(_ title: String) { tap(button(title, in: app)) }
+
+        createDayWithExercises(in: app, names: ["Row", "Press", "Curl"], sets: 1)
+        press("Supersets")
+        selectSupersetMembers(in: app)
+        press("Create superset")
+        activateDayAndOpenTrain(in: app)
+        press("Day 1")
+
+        func verifyMembership() {
+            XCTAssertEqual(app.staticTexts["Row"].value as? String, "Superset")
+            XCTAssertEqual(app.staticTexts["Press"].value as? String, "Superset")
+            XCTAssertNotEqual(app.staticTexts["Curl"].value as? String, "Superset")
+        }
+        verifyMembership()
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Partial superset in workout list"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        press("Edit")
+        verifyMembership()
+        press("Done")
+        press("Continue workout")
+        allowWorkoutAccessIfRequested(app)
+        press("Complete set")
+        press("Close")
+        app.switches["Hide completed"].coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["Row"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["Press"].value as? String, "Superset")
+        XCTAssertNotEqual(app.staticTexts["Curl"].value as? String, "Superset")
+    }
+
     func testCreateUsualSupersetAndDissolveForThisWorkout() {
         continueAfterFailure = false
         let app = XCUIApplication()
