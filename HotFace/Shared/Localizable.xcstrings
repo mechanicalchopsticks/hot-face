@@ -521,6 +521,26 @@
         }
       }
     },
+    "Sets completed: %lld of %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series completadas: %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "View exercise details" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver detalles del ejercicio"
+          }
+        }
+      }
+    },
     "Exercise details" : {
       "localizations" : {
         "es" : {

@@ -38,6 +38,7 @@ private struct ActiveRoutineView: View {
     @State private var openWorkout: OpenWorkout?
     @State private var presentedWorkout: OpenWorkout?
     @State private var workoutEdit: WorkoutEdit?
+    @State private var previewExercise: ExercisePrescription?
     @State private var declinedProgressionFor: UUID?
     @State private var updateFailed = false
     @State private var discardID: UUID?
@@ -59,11 +60,22 @@ private struct ActiveRoutineView: View {
                 } else if let openWorkout {
                     let boundary = presentedWorkout == nil ? openWorkout.nextBoundary : nil
                     List {
-                        SessionExerciseRows(workout: openWorkout) { action in
+                        SessionExerciseRows(workout: openWorkout, preview: { previewExercise = $0 }) { action in
                             do { try apply(action, to: openWorkout.id) } catch { updateFailed = true }
                         }
                     }
                     .id(openWorkout.id)
+                    .sheet(item: $previewExercise) { selected in
+                        if let exercise = openWorkout.prescription.day.exercises.first(where: { $0.id == selected.id })
+                        {
+                            ExercisePeekSheet(workout: openWorkout, exercise: exercise) { action in
+                                previewExercise = nil
+                                do { try apply(action, to: openWorkout.id) } catch { updateFailed = true }
+                            }
+                            .presentationDetents([.medium, .large])
+                            .presentationDragIndicator(.visible)
+                        }
+                    }
                     .listStyle(.insetGrouped)
                     .listSectionSpacing(12)
                     .contentMargins(.top, 6, for: .scrollContent)
@@ -441,6 +453,88 @@ private struct CycleDayList: View {
     }
 }
 
+private enum ExerciseRowAction: Hashable {
+    case select, postpone, skip, restore
+
+    static func available(for id: UUID, pending: Bool, workout: OpenWorkout) -> [Self] {
+        if workout.skippedExerciseIDs.contains(id) { return [.restore] }
+        return pending && workout.timer == nil ? [.select, .postpone, .skip] : []
+    }
+
+    func command(for id: UUID) -> SessionCommand.Action {
+        switch self {
+        case .select: .moveExercise(id: id, toFront: true)
+        case .postpone: .moveExercise(id: id, toFront: false)
+        case .skip: .skipAndAdvance(exerciseID: id)
+        case .restore: .restoreExercise(exerciseID: id)
+        }
+    }
+
+    @ViewBuilder var label: some View {
+        switch self {
+        case .select: Label("Select exercise", systemImage: "arrow.up.to.line")
+        case .postpone: Label("Postpone exercise", systemImage: "clock.arrow.circlepath")
+        case .skip: Label("Skip exercise", systemImage: "forward.end.fill")
+        case .restore: Label("Restore exercise", systemImage: "arrow.uturn.backward")
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .skip: .red
+        case .postpone: .orange
+        case .select, .restore: workoutListBlue
+        }
+    }
+}
+
+private struct ExercisePeekSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let workout: OpenWorkout
+    let exercise: ExercisePrescription
+    let apply: (SessionCommand.Action) -> Void
+
+    var body: some View {
+        let pending = workout.pendingExercises.contains { $0.id == exercise.id }
+        let actions = ExerciseRowAction.available(for: exercise.id, pending: pending, workout: workout)
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: exercise.name).font(.title2.bold()).accessibilityIdentifier("exercisePeekName")
+                        let completed = workout.completedSetCount(for: exercise.id)
+                        Text("Sets completed: \(completed) of \(exercise.sets ?? 1)")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        if workout.skippedExerciseIDs.contains(exercise.id) {
+                            Text("Skipped")
+                        } else if !pending {
+                            Text("Completed")
+                        }
+                    }
+                    WorkoutSetPrescription(
+                        exercise: exercise,
+                        equipment: workout.prescription.equipment.first { $0.id == exercise.equipmentID },
+                        gymID: workout.prescription.gymID, showsIcons: true)
+                }
+                if !actions.isEmpty {
+                    Section {
+                        ForEach(actions, id: \.self) { action in
+                            Button {
+                                apply(action.command(for: exercise.id))
+                            } label: {
+                                action.label
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Exercise details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+    }
+}
+
 private struct SessionExerciseRows: View {
     @Environment(\.editMode) private var editMode
     @Environment(\.locale) private var locale
@@ -448,6 +542,7 @@ private struct SessionExerciseRows: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var hidesCompleted = false
     let workout: OpenWorkout
+    let preview: (ExercisePrescription) -> Void
     let apply: (SessionCommand.Action) -> Void
 
     var body: some View {
@@ -535,30 +630,20 @@ private struct SessionExerciseRows: View {
                                         exercise, completed: completed.contains(exercise.id), partialSuperset: partial)
                                 }
                             }
+                            .contentShape(Rectangle())
+                            .onLongPressGesture { preview(exercise) }
+                            .accessibilityAction(named: Text("View exercise details")) { preview(exercise) }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if pending.contains(exercise.id), workout.timer == nil {
+                                let actions = ExerciseRowAction.available(
+                                    for: exercise.id, pending: pending.contains(exercise.id), workout: workout)
+                                ForEach(Array(actions.reversed()), id: \.self) { action in
                                     Button {
-                                        apply(.skipAndAdvance(exerciseID: exercise.id))
+                                        apply(action.command(for: exercise.id))
                                     } label: {
-                                        Image(systemName: "forward.end.fill").accessibilityLabel("Skip exercise")
-                                    }.tint(.red)
-                                    Button {
-                                        apply(.moveExercise(id: exercise.id, toFront: false))
-                                    } label: {
-                                        Image(systemName: "clock.arrow.circlepath").accessibilityLabel(
-                                            "Postpone exercise")
-                                    }.tint(.orange)
-                                    Button {
-                                        apply(.moveExercise(id: exercise.id, toFront: true))
-                                    } label: {
-                                        Image(systemName: "arrow.up.to.line").accessibilityLabel("Select exercise")
-                                    }.tint(workoutListBlue)
-                                } else if workout.skippedExerciseIDs.contains(exercise.id) {
-                                    Button {
-                                        apply(.restoreExercise(exerciseID: exercise.id))
-                                    } label: {
-                                        Image(systemName: "arrow.uturn.backward").accessibilityLabel("Restore exercise")
-                                    }.tint(workoutListBlue)
+                                        action.label
+                                    }
+                                    .labelStyle(.iconOnly)
+                                    .tint(action.tint)
                                 }
                             }
                         }
