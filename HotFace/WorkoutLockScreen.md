@@ -9,13 +9,23 @@ Starting a day in Train requests the Lock Screen card while the exercise list is
 - **Sounds:** Tap **Enable workout sounds on Lock Screen** when offered and allow notifications. In iPhone Settings, find HotFace's notification settings and enable notifications, Sounds and Lock Screen alerts. Review silent mode and any active or automatically scheduled Focus. A Work Focus that allowed only work apps silenced an earlier test.
 - Connect your headphones and start music before training if desired. Test a short timed set before relying on audio alone.
 
-AlarmKit permission belongs to the earlier feasibility probe, not the integrated workout sound path. The integrated workout uses local notifications with distinct sounds.
+AlarmKit permission belongs to the earlier feasibility probe, not the integrated workout sound path. During a running Health workout, HotFace plays preparation and countdown beats through its playback audio session, including while locked. Preparation, hold and rest beats are scheduled on the audio device clock in advance. The final preparation tone continues through the transition to the hold. Visible expiry notifications include a fallback sound only if the player could not schedule the final beat.
 
 ## During a workout
 
 Complete a repetition set from the card, or start, pause and resume a timed set. Starting and resuming include three seconds of preparation. A completed timed set advances to the applicable rest or next waiting set. Rest expiry leaves the next set ready; it does not automatically start that set.
 
 An authorized Health session stays active throughout the workout, including pauses and rests. Closing the workout screen ends Health and preserves the open workout. See [workout recovery](WorkoutRecovery.md).
+
+### Countdown sounds
+
+Listen for two short pulses and a longer tone at zero. Preparation uses a starting signal and a yellow countdown in Train. Hold expiry resolves upward; rest expiry resolves downward. Only natural hold and rest expiry display an alert. Logging a set or ending work or rest manually is silent. Pausing cancels pending beats; resuming starts a fresh preparation.
+
+### Physical verification of the new sounds
+
+The iPhone 18 Pro simulator (iOS 27.2) displayed the yellow preparation countdown after resuming at an accessibility text size and transitioned to the active hold. A signed build was installed on an iPhone 15 Pro.
+
+With notifications and sounds enabled, play music through headphones, start a timed set and lock the phone. Check for three beats at −2, −1 and 0 in each phase, a banner only at hold and rest expiry, brief ducking and restoration of music, and silence after manual completion. Repeat after pausing or changing rest. Headphone testing confirmed the initial tones and revealed music returning between beats. The revised short-tone files include the silence up to the next beat, and both the app and the Lock Screen extension bundle the same sounds. After scheduling hold and rest beats ahead, the tester reported a missing final preparation tone both locked and unlocked. Simulator playback logs confirmed all three preparation tones at start and resume. On December 3, 2026, the tester confirmed that the revised preparation cue worked on the iPhone.
 
 ## Verified results and limits
 

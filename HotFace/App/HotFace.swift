@@ -17,10 +17,6 @@ struct HotFace: App {
                     .onChange(of: scenePhase, initial: true) {
                         if scenePhase == .active {
                             SessionActivityController.shared.refresh()
-                            let workout = try? TrainingStorage.openStore().openWorkout()
-                            audioDelegate.schedule(workout?.timingCues ?? [])
-                        } else {
-                            audioDelegate.stopScheduling()
                         }
                     }
                     .task { await StorageTrialRunner.runIfRequested() }

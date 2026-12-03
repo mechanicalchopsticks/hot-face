@@ -9,7 +9,7 @@ public enum WorkoutPhase: Equatable, Sendable {
 }
 
 public struct WorkoutTimeline: Codable, Hashable, Sendable {
-    private static let preparationDuration: TimeInterval = 3
+    public static let preparationDuration: TimeInterval = 3
 
     public let setNumber: Int
     public private(set) var revision = 0

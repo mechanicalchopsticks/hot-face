@@ -13,6 +13,17 @@ public struct WorkoutTimingCue: Equatable, Sendable {
 
     public let date: Date
     public let kind: Kind
+    public let secondsBeforeEnd: Int
+
+    init(date: Date, kind: Kind, secondsBeforeEnd: Int = 0) {
+        self.date = date
+        self.kind = kind
+        self.secondsBeforeEnd = secondsBeforeEnd
+    }
+
+    public var showsNotification: Bool {
+        secondsBeforeEnd == 0 && kind != .holdStarted && kind != .lastHoldStarted
+    }
 }
 
 /// Keeps an undelivered boundary cue when reconciliation publishes the next hold or set.
@@ -28,6 +39,8 @@ public struct ForegroundWorkoutCues {
     }
 
     public mutating func takeDue(at date: Date) -> WorkoutTimingCue? {
+        // A suspended foreground task must not replay an expired countdown in a burst.
+        pending.removeAll { date.timeIntervalSince($0.date) >= 1 }
         guard let first = pending.first, first.date <= date else { return nil }
         return pending.removeFirst()
     }
@@ -141,7 +154,9 @@ public struct OpenWorkout: Identifiable, Sendable {
         var cues: [WorkoutTimingCue] = []
         while let start = hold.exerciseStart, let end = hold.exerciseEnd {
             let lastHold = hold.holdNumber == durations.count
-            cues.append(.init(date: start, kind: lastHold && durations.count > 1 ? .lastHoldStarted : .holdStarted))
+            if cues.last?.date != start {
+                cues.append(.init(date: start, kind: lastHold && durations.count > 1 ? .lastHoldStarted : .holdStarted))
+            }
             let kind: WorkoutTimingCue.Kind
             if !lastHold {
                 kind = .holdEnded
@@ -151,8 +166,7 @@ public struct OpenWorkout: Identifiable, Sendable {
                 kind = set.number == set.count ? .lastSetCompleted : .setCompleted
             }
             let next = hold.followingHold(in: set.exercise)
-            // Back-to-back holds share a boundary and sound the next hold's start cue once.
-            if next?.exerciseStart != end { cues.append(.init(date: end, kind: kind)) }
+            cues.append(.init(date: end, kind: kind))
             guard let next else {
                 if let duration = restAfterCurrentSet, duration > 0 {
                     cues.append(.init(date: end.addingTimeInterval(duration), kind: .restCompleted))
@@ -162,6 +176,26 @@ public struct OpenWorkout: Identifiable, Sendable {
             hold = next
         }
         return cues
+    }
+
+    /// Expand phase boundaries into audible beats. A shared boundary belongs to the phase that ended.
+    public var countdownCues: [WorkoutTimingCue] {
+        if timer == nil && activeRest(at: reconciledAt) == nil { return [] }
+        var beats: [WorkoutTimingCue] = []
+        var previousBoundary: Date?
+        for boundary in timingCues {
+            defer { previousBoundary = boundary.date }
+            let isStart = boundary.kind == .holdStarted || boundary.kind == .lastHoldStarted
+            if isStart && (timer?.exerciseStart != boundary.date || timer?.holdAvailableAt == boundary.date) {
+                continue
+            }
+            for seconds in [2, 1, 0] {
+                let date = boundary.date.addingTimeInterval(-Double(seconds))
+                guard date >= reconciledAt, previousBoundary.map({ date > $0 }) ?? true else { continue }
+                beats.append(.init(date: date, kind: boundary.kind, secondsBeforeEnd: seconds))
+            }
+        }
+        return beats
     }
 
     public var restAfterCurrentSet: TimeInterval? {

@@ -49,7 +49,6 @@ struct SessionControlIntent: LiveActivityIntent {
             activity.activityState == .active || activity.activityState == .stale,
             let id = UUID(uuidString: exerciseID), let action = WorkoutAction(rawValue: action)
         else { throw SessionActivityError.stale }
-        let displayedFrame = activity.content.state.frame(at: .now)
         let controller = SessionActivityController.shared
         do {
             let store = try TrainingStorage.openStore()
@@ -68,12 +67,6 @@ struct SessionControlIntent: LiveActivityIntent {
         } catch {
             await controller.refresh().value
             throw SessionActivityError.stale
-        }
-        if action == .complete, let displayedFrame, let set = displayedFrame.set {
-            let kind: WorkoutTimingCue.Kind =
-                set.perSide && displayedFrame.timer?.sideNumber == 1
-                ? .sideCompleted : (set.number == set.count ? .lastSetCompleted : .setCompleted)
-            await controller.signal(kind)
         }
         await controller.refresh().value
         // A locked intent can be suspended as soon as it returns. Publish the end of
@@ -99,24 +92,22 @@ extension WorkoutTimingCue.Kind {
         switch self {
         case .holdStarted: "Hold started"
         case .lastHoldStarted: "Last hold"
-        case .holdEnded: "Pause between holds"
-        case .sideCompleted: "Side complete"
-        case .setCompleted: "Set complete"
-        case .lastSetCompleted: "Last set complete"
+        case .holdEnded: "Hold complete"
+        case .sideCompleted: "Hold complete"
+        case .setCompleted: "Hold complete"
+        case .lastSetCompleted: "Hold complete"
         case .restCompleted: "Rest complete · Next set ready"
         }
     }
 
-    var soundFile: String {
+    func countdownSound(secondsBeforeEnd: Int) -> String {
+        let phase: String
         switch self {
-        case .holdStarted: "firstHold.wav"
-        case .lastHoldStarted: "lastHold.wav"
-        case .holdEnded: "holdPause.wav"
-        case .sideCompleted: "sideComplete.wav"
-        case .setCompleted: "lastHoldComplete.wav"
-        case .lastSetCompleted: "lastSetComplete.wav"
-        case .restCompleted: "restComplete.wav"
+        case .holdStarted, .lastHoldStarted: phase = "preparation"
+        case .restCompleted: phase = "rest"
+        default: phase = "achievement"
         }
+        return "\(phase)-\(secondsBeforeEnd).wav"
     }
 }
 
@@ -127,6 +118,7 @@ final class SessionActivityController {
     private(set) var cuesUnavailable = false
     private(set) var canRequestSounds = false
     private(set) var showingSession: UUID?
+    @ObservationIgnored var scheduleWorkoutAudio: (([WorkoutTimingCue]) async -> Set<Date>)?
     @ObservationIgnored var didPublishOpenWorkout: ((UUID?) -> Void)?
     private var updates: Task<Void, Never>?
     private var notificationUpdates: Task<Void, Never>?
@@ -147,13 +139,15 @@ final class SessionActivityController {
 
     @discardableResult
     func refresh(startFor sessionID: UUID? = nil, hideFor dismissedID: UUID? = nil) -> Task<Void, Never> {
-        // The first tone is due after three seconds. A delayed Lock Screen publication
+        // The first preparation tone is due after one second. A delayed Lock Screen publication
         // must not hold up this or the next command's notification requests.
         let previousNotifications = notificationUpdates
         let notifications = Task {
             await previousNotifications?.value
             do {
-                try await updateNotifications(for: TrainingStorage.openStore().openWorkout())
+                let workout = try TrainingStorage.openStore().openWorkout()
+                let scheduled = await scheduleWorkoutAudio?(workout?.countdownCues ?? []) ?? []
+                try await updateNotifications(for: workout, scheduled: scheduled)
             } catch { cuesUnavailable = true }
         }
         notificationUpdates = notifications
@@ -222,24 +216,21 @@ final class SessionActivityController {
         await refresh().value
     }
 
-    func signal(_ kind: WorkoutTimingCue.Kind) async {
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized && settings.soundSetting == .enabled else { return }
-        do {
-            try await center.add(.init(identifier: UUID().uuidString, content: notification(for: kind), trigger: nil))
-        } catch { cuesUnavailable = true }
-    }
-
-    private func notification(for kind: WorkoutTimingCue.Kind) -> UNMutableNotificationContent {
+    private func notification(for cue: WorkoutTimingCue, soundEnabled: Bool) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
-        content.title = String(localized: kind.notificationTitle)
-        content.sound = UNNotificationSound(named: .init(rawValue: kind.soundFile))
+        if cue.showsNotification { content.title = String(localized: cue.kind.notificationTitle) }
+        if soundEnabled {
+            content.sound = UNNotificationSound(
+                named: .init(rawValue: cue.kind.countdownSound(secondsBeforeEnd: cue.secondsBeforeEnd)))
+        }
         content.threadIdentifier = Self.cuePrefix
-        content.userInfo = ["workoutCue": kind.rawValue]
+        content.userInfo = [
+            "workoutCue": cue.kind.rawValue, "beat": cue.secondsBeforeEnd, "visible": cue.showsNotification,
+        ]
         return content
     }
 
-    private func updateNotifications(for workout: OpenWorkout?) async throws {
+    private func updateNotifications(for workout: OpenWorkout?, scheduled: Set<Date>) async throws {
         let settings = await center.notificationSettings()
         let allowed = settings.authorizationStatus == .authorized && settings.soundSetting == .enabled
         canRequestSounds = workout != nil && settings.authorizationStatus == .notDetermined
@@ -249,9 +240,10 @@ final class SessionActivityController {
         let pending = Set(requests.map(\.identifier))
         var desired: [String: WorkoutTimingCue] = [:]
         defer { scheduleDeliveredCueCleanup(at: desired.values.map(\.date)) }
-        if allowed, let workout {
-            for cue in workout.timingCues where cue.date > .now {
-                let key = "\(prefix)\(workout.id).\(cue.kind.rawValue).\(cue.date.timeIntervalSinceReferenceDate)"
+        if settings.authorizationStatus == .authorized, let workout {
+            for cue in workout.countdownCues where cue.date > .now && cue.showsNotification {
+                let key =
+                    "\(prefix)\(workout.id).\(cue.kind.rawValue).\(cue.secondsBeforeEnd).\(allowed && !scheduled.contains(cue.date)).\(cue.date.timeIntervalSinceReferenceDate)"
                 desired[key] = cue
             }
         }
@@ -264,7 +256,7 @@ final class SessionActivityController {
         for (id, cue) in desired.sorted(by: { $0.value.date < $1.value.date }) where !pending.contains(id) {
             let interval = cue.date.timeIntervalSinceNow
             guard interval > 0 else { continue }
-            let content = notification(for: cue.kind)
+            let content = notification(for: cue, soundEnabled: allowed && !scheduled.contains(cue.date))
             content.userInfo["deadline"] = cue.date.timeIntervalSinceReferenceDate
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
             try await center.add(.init(identifier: id, content: content, trigger: trigger))
@@ -289,10 +281,11 @@ final class SessionActivityController {
         let cues = await center.deliveredNotifications().filter {
             $0.request.content.threadIdentifier == Self.cuePrefix
         }
-        guard !Task.isCancelled, cues.count > 1,
-            let latest = cues.max(by: { ($0.date, $0.request.identifier) < ($1.date, $1.request.identifier) })
-        else { return }
-        let older = cues.map(\.request.identifier).filter { $0 != latest.request.identifier }
-        center.removeDeliveredNotifications(withIdentifiers: older)
+        guard !Task.isCancelled else { return }
+        // A sound-only beat must never displace the last visible expiry alert.
+        let latest = cues.filter { $0.request.content.userInfo["visible"] as? Bool != false }
+            .max { ($0.date, $0.request.identifier) < ($1.date, $1.request.identifier) }
+        let obsolete = cues.map(\.request.identifier).filter { $0 != latest?.request.identifier }
+        if !obsolete.isEmpty { center.removeDeliveredNotifications(withIdentifiers: obsolete) }
     }
 }

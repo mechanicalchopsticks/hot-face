@@ -35,7 +35,7 @@ struct WorkoutSessionView: View {
     private func training(at date: Date) -> some View {
         let rest = workout.activeRest(at: date)
         let next = workout.nextSet
-        let activeTimer = workout.timer.flatMap { $0.phase(at: date) == .exercise ? $0 : nil }
+        let activeTimer = workout.timer.flatMap { [.preparation, .exercise].contains($0.phase(at: date)) ? $0 : nil }
         let startingID = rest == nil && workout.timer == nil && next?.number == 1 ? next?.exercise.id : nil
         return NavigationStack {
             ZStack {
@@ -379,7 +379,7 @@ struct WorkoutSessionView: View {
 
     private func reload(from store: CoordinatedModelStore, startActivity: Bool = false) throws {
         let open = try store.openWorkout()
-        audio.schedule(open?.timingCues ?? [])
+        audio.schedule(open?.countdownCues ?? [])
         SessionActivityController.shared.refresh(startFor: startActivity ? workout.id : nil)
         if let updated = open, updated.id == workout.id {
             workout = updated
@@ -391,13 +391,9 @@ struct WorkoutSessionView: View {
 
     private func control(_ action: WorkoutAction, set: OpenWorkout.PendingSet, revision: Int) {
         do {
-            let firstSide = set.exercise.perSide && workout.timer?.sideNumber == 1
             try apply(
                 .controlTimer(
                     exerciseID: set.exercise.id, number: set.number, expectedRevision: revision, action: action))
-            if action == .complete {
-                audio.play(firstSide ? .sideCompleted : (set.number == set.count ? .lastSetCompleted : .setCompleted))
-            }
         } catch {
             refresh()
             actionError = "Could not update workout"
@@ -407,7 +403,6 @@ struct WorkoutSessionView: View {
     private func complete(_ set: OpenWorkout.PendingSet) {
         do {
             try apply(.logCurrentSet(exerciseID: set.exercise.id, number: set.number))
-            audio.play(set.number == set.count ? .lastSetCompleted : .setCompleted)
         } catch { actionError = "Could not update workout" }
     }
 

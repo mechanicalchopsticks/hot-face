@@ -2878,6 +2878,16 @@
         }
       }
     },
+    "Hold complete" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostenimiento completado"
+          }
+        }
+      }
+    },
     "Hold started" : {
       "extractionState" : "stale",
       "localizations" : {

@@ -427,6 +427,9 @@ struct SessionCommandTests {
             f.command(.controlTimer(exerciseID: exercise.id, number: 1, expectedRevision: 0, action: .start)),
             clock: FixedClock(0))
         let read = try #require(try f.store.openWorkout(clock: FixedClock(5.99)))
+        let expiries = read.countdownCues.filter(\.showsNotification)
+        #expect(expiries.map(\.date) == [6, 10, 15].map { FixedClock($0).now })
+        #expect(read.countdownCues.filter { $0.date == FixedClock(6).now }.count == 1)
         let state = WorkoutActivityState(read)
         #expect(state.boundary == FixedClock(6).now)
         #expect(state.frame(at: FixedClock(6).now)?.timer?.holdNumber == 2)
@@ -452,6 +455,38 @@ struct SessionCommandTests {
         #expect(activity.frame(at: FixedClock(6).now)?.timer?.revision == 2)
         #expect(activity.frame(at: FixedClock(10).now) == nil)
         #expect(session.timer?.revision == 1 && session.timer?.exerciseEnd == FixedClock(6).now)
+    }
+
+    @Test func countdownBeatsFollowTheClockAndOnlyExpiredHoldsAndRestsNotify() throws {
+        let f = try Fixture(exercise: .init(name: "Plank", sets: 2, segments: [.seconds(5)]))
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        _ = try f.store.apply(f.start, clock: FixedClock(0))
+        func control(_ action: WorkoutAction, revision: Int, at time: Double) throws {
+            _ = try f.store.apply(
+                f.command(
+                    .controlTimer(exerciseID: f.exercise.id, number: 1, expectedRevision: revision, action: action)),
+                clock: FixedClock(time))
+        }
+        func beats(_ time: Double) throws -> [WorkoutTimingCue] {
+            try #require(try f.store.openWorkout(clock: FixedClock(time))).countdownCues
+        }
+        try control(.start, revision: 0, at: 0)
+        let scheduled = try beats(0)
+        #expect(scheduled.map(\.secondsBeforeEnd) == [2, 1, 0, 2, 1, 0, 2, 1, 0])
+        #expect(scheduled.prefix(6).map(\.date) == [1, 2, 3, 6, 7, 8].map { FixedClock($0).now })
+        #expect(scheduled.filter(\.showsNotification).map(\.kind) == [.setCompleted, .restCompleted])
+        try control(.pause, revision: 1, at: 7)
+        #expect(try beats(7).isEmpty)
+        try control(.resume, revision: 2, at: 9)
+        let resumed = try beats(9)
+        #expect(resumed.filter { $0.kind == .setCompleted }.map(\.date) == [FixedClock(13).now])
+        try control(.complete, revision: 3, at: 12)
+        #expect(try beats(12).allSatisfy { $0.kind == .restCompleted })
+        let rest = try #require(try f.store.openWorkout(clock: FixedClock(13))?.rest)
+        _ = try f.store.apply(f.command(.adjustRest(setID: rest.id, adjustment: .extend)), clock: FixedClock(13))
+        #expect(try beats(13).last?.date == rest.endsAt.addingTimeInterval(15))
+        _ = try f.store.apply(f.command(.adjustRest(setID: rest.id, adjustment: .end)), clock: FixedClock(14))
+        #expect(try beats(14).isEmpty)
     }
 
     @Test(arguments: [true, false])

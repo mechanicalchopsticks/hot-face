@@ -21,18 +21,23 @@ struct WorkoutActiveHold<AdditionalContent: View>: View {
     // A red-orange shade of the face keeps the ivory timer readable.
     private let burntOrange = Color(.sRGB, red: 188 / 255, green: 66 / 255, blue: 10 / 255)
     private let ivory = Color(.sRGB, red: 1, green: 0.97, blue: 0.93)
-    private var darkTone: Bool { tone != .lightCopper }
+    private var preparing: Bool { timer.phase(at: date) == .preparation }
+    private var darkTone: Bool { !preparing && tone != .lightCopper }
     private var topColor: Color {
-        switch tone {
+        if preparing { return Color(red: 1, green: 0.90, blue: 0.36) }
+        return switch tone {
         case .burntOrange, .faceGradient: burntOrange
         case .lightCopper: copper.mix(with: .white, by: 0.88)
         }
     }
     private var bottomColor: Color {
-        tone == .faceGradient ? Color(.sRGB, red: 125 / 255, green: 36 / 255, blue: 25 / 255) : topColor
+        if preparing { return Color(red: 0.95, green: 0.67, blue: 0.12) }
+        return tone == .faceGradient ? Color(.sRGB, red: 125 / 255, green: 36 / 255, blue: 25 / 255) : topColor
     }
     @ViewBuilder private var canvas: some View {
-        if tone == .faceGradient {
+        if preparing {
+            LinearGradient(colors: [topColor, bottomColor], startPoint: .top, endPoint: .bottom)
+        } else if tone == .faceGradient {
             LinearGradient(
                 stops: [
                     .init(color: topColor, location: 0.08), .init(color: burntOrange, location: 0.42),
@@ -53,11 +58,18 @@ struct WorkoutActiveHold<AdditionalContent: View>: View {
                     name: exercise.name, number: timer.setNumber, count: setCount)
                 VStack(spacing: 8) {
                     if exercise.perSide { Text("Side \(timer.sideNumber) of 2").font(.subheadline) }
-                    Label(
-                        "Hold \(timer.holdNumber) of \(exercise.segments.count)", systemImage: "timer"
-                    )
-                    .font(.headline)
-                    let remaining = timer.remainingExerciseTime(at: date)
+                    if preparing {
+                        Label("Get ready", systemImage: "timer").font(.headline)
+                    } else {
+                        Label(
+                            "Hold \(timer.holdNumber) of \(exercise.segments.count)", systemImage: "timer"
+                        )
+                        .font(.headline)
+                    }
+                    let remaining =
+                        preparing
+                        ? max(0, timer.exerciseStart?.timeIntervalSince(date) ?? 0)
+                        : timer.remainingExerciseTime(at: date)
                     Text(
                         verbatim: Duration.seconds(ceil(remaining)).formatted(
                             .time(pattern: .minuteSecond).locale(locale))
@@ -65,11 +77,13 @@ struct WorkoutActiveHold<AdditionalContent: View>: View {
                     .font(.system(size: timerSize, weight: .bold, design: .rounded).monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .accessibilityIdentifier("activeHoldCountdown")
+                    .accessibilityIdentifier(preparing ? "preparationCountdown" : "activeHoldCountdown")
                     if let holds = exercise.timedHolds, holds.indices.contains(timer.holdNumber - 1) {
+                        let total =
+                            preparing ? WorkoutTimeline.preparationDuration : Double(holds[timer.holdNumber - 1])
                         ProgressView(
-                            value: min(remaining, Double(holds[timer.holdNumber - 1])),
-                            total: Double(holds[timer.holdNumber - 1])
+                            value: min(remaining, total),
+                            total: total
                         )
                         .tint(accent)
                         .frame(maxWidth: 184)
