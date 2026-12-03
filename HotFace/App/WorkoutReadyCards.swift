@@ -37,14 +37,6 @@ struct WorkoutReadyCards: View {
                 }
                 VStack(alignment: .leading, spacing: 16) { metrics }
             }
-            if let load = exercise.load.value {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(load.representation.title)
-                    if case .estimated = exercise.load { Text("Estimated load") }
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            }
         }
         .padding(20)
         .background(cardColor, in: .rect(cornerRadius: 22))
@@ -82,6 +74,15 @@ struct WorkoutReadyCards: View {
             } else {
                 Text("Undefined")
             }
+        } note: {
+            if let load = exercise.load.value {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(load.representation.title)
+                    if case .estimated = exercise.load { Text("Estimated load") }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
         }
         metric(prescriptionLabel) {
             if prescriptionIsMixed {
@@ -112,7 +113,7 @@ struct WorkoutReadyCards: View {
 
     private func metric(
         _ label: Label<Text, Image>, @ViewBuilder value: () -> some View,
-        @ViewBuilder note: () -> some View = { EmptyView() }
+        @ViewBuilder note: () -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             label.labelStyle(ExerciseEditorLabelStyle()).font(.subheadline).foregroundStyle(.secondary)

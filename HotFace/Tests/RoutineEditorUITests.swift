@@ -909,6 +909,70 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "20 kg").count, 2)
     }
 
+    func testReadySetKeepsLoadNotesWithLoadAtAccessibilityTextSize() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func reveal(_ element: XCUIElement) {
+            for _ in 0..<6 where !element.isHittable { app.swipeUp() }
+            XCTAssertTrue(element.isHittable, app.debugDescription)
+        }
+
+        createDayWithExercises(in: app, names: ["Sentadilla", "Remo"], sets: 1, spanish: true)
+        tap(button("Sentadilla", in: app))
+        let perSide = app.switches["Por lado"]
+        reveal(perSide)
+        tap(perSide.switches.firstMatch)
+        for count in [10, 9] {
+            let repetitions = app.steppers["Repeticiones: \(count)"]
+            reveal(repetitions)
+            tap(repetitions.buttons.element(boundBy: 0))
+        }
+        let addSegment = button("Añadir segmento", in: app)
+        reveal(addSegment)
+        tap(addSegment)
+        let equipment = button("Equipos", in: app)
+        reveal(equipment)
+        tap(equipment)
+        tap(button("Mancuernas", in: app))
+        let usualLoad = button("Carga habitual", in: app)
+        reveal(usualLoad)
+        tap(usualLoad)
+        let weight = button("12,5 kg", in: app)
+        reveal(weight)
+        tap(weight)
+        let estimated = app.switches["Carga estimada"]
+        for _ in 0..<6 where !estimated.isHittable { app.swipeDown() }
+        tap(estimated.switches.firstMatch)
+        tap(app.navigationBars["Carga habitual"].buttons["BackButton"])
+        tap(app.navigationBars["Editar ejercicio"].buttons["BackButton"])
+        openWorkoutInSpanish(app)
+
+        let loadTitle = app.staticTexts["Carga"]
+        let repetitionsTitle = app.staticTexts["Repeticiones"]
+        XCTAssertTrue(loadTitle.exists && repetitionsTitle.exists, app.debugDescription)
+        XCTAssertEqual(loadTitle.frame.midY, repetitionsTitle.frame.midY, accuracy: 1)
+
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        tap(button("Continuar entrenamiento", in: app))
+
+        let titles = ["Carga", "12,5 kg", "Por mancuerna", "Carga estimada", "Repeticiones", "8+8", "Por lado"]
+        let metrics = titles.map { app.staticTexts[$0] }
+        for metric in metrics {
+            XCTAssertTrue(metric.waitForExistence(timeout: 5), app.debugDescription)
+        }
+        for (above, below) in zip(metrics, metrics.dropFirst()) {
+            XCTAssertLessThan(above.frame.midY, below.frame.midY, "\(above.label) should be above \(below.label)")
+        }
+
+        tap(button("Completar serie", in: app))
+        tap(button("Terminar descanso", in: app))
+        XCTAssertTrue(app.staticTexts["Sin definir"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(app.staticTexts["Por mancuerna"].exists)
+        XCTAssertFalse(app.staticTexts["Carga estimada"].exists)
+    }
+
     func testUpcomingSetExerciseAndSupersetHeadingsInSpanish() {
         continueAfterFailure = false
         let app = XCUIApplication()
