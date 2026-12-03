@@ -43,11 +43,27 @@ Timers SHALL continue when the iPhone is locked or the user switches apps. From 
 - **THEN** the cue sounds and the corresponding rest begins without requiring the user to open the app
 
 ### Requirement: Distinct audio cues
-The app SHALL provide distinct visual and audible cues for timer events, including the last hold and the last set. Cues SHALL be audible through headphones and briefly lower the volume of any music playing.
+Preparation, hold expiry and rest expiry SHALL each use three distinctively voiced beats starting two seconds before expiry, one second before expiry and at expiry. The final tone SHALL last longer. Playback SHALL use the same tones in Train and on the Lock Screen. Background music SHALL remain attenuated between beats and return to its previous level after the final tone.
 
-#### Scenario: Last set with headphones
-- **WHEN** the last timed set ends while music is playing through headphones
-- **THEN** the app plays the distinct cue through the active audio output, briefly lowers the music volume and restores it
+#### Scenario: Prepare or resume
+- **WHEN** a timed exercise enters preparation
+- **THEN** Train shows the large hold-style countdown and progress bar over a yellow-to-amber gradient
+- **AND** two matching pulses and a higher final tone announce the start without a visible notification
+
+#### Scenario: Reach a natural deadline
+- **WHEN** a hold expires, even at the end of a side or set
+- **THEN** the ascending achievement sequence resolves with one visible notification at zero
+- **WHEN** rest expires
+- **THEN** the descending, gentle rest sequence resolves with one visible notification at zero
+
+#### Scenario: Count down while the iPhone is locked
+- **WHEN** the user locks the iPhone during an active Health workout or starts preparation from its Live Activity
+- **THEN** preparation, hold and rest play their scheduled beats through the active audio route
+- **AND** only natural hold and rest expiry deliver a visible notification and each final tone sounds once
+
+#### Scenario: Change a running timer
+- **WHEN** the user pauses, cancels, resumes, changes the rest deadline or ends a phase early
+- **THEN** only future beats of the applicable phases remain scheduled, with no catch-up tones for missed beats
 
 ### Requirement: Transitions between sides and superset exercises
 For timed exercises performed per side, the app SHALL time each side separately and wait for the user to start the second side after the cue for the first. In supersets, the app SHALL wait for the user to start the next exercise in the round and rest only at the end of the round.

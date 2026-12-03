@@ -214,7 +214,7 @@ private struct ActiveRoutineView: View {
                 declinedProgressionFor = nil
             }
             openWorkout = workout
-            if scenePhase == .active { audio.schedule(workout?.timingCues ?? []) }
+            if scenePhase == .active { audio.schedule(workout?.countdownCues ?? []) }
             let needsRoutine = workout == nil && presentedWorkout == nil
             if needsRoutine && summary == nil {
                 summary = try store.pendingWorkoutSummary()

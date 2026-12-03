@@ -101,6 +101,10 @@ With workout permission, HotFace SHALL start a HealthKit workout session when th
 ### Requirement: Show the latest workout cue
 HotFace SHALL keep the most recently delivered workout cue visible and remove older delivered workout cues when it can run, including when it resumes after suspension.
 
+#### Scenario: Complete work manually
+- **WHEN** the user logs a set, finishes a hold early or ends rest from an available app or Lock Screen control
+- **THEN** the command updates the session silently and cancels outstanding alerts for that phase
+
 #### Scenario: A rest cue follows a hold cue
 - **WHEN** iOS delivers the hold and end-of-rest notifications in sequence while the iPhone is locked and workout sounds are enabled
 - **THEN** HotFace keeps the end-of-rest notification and removes the earlier hold notification

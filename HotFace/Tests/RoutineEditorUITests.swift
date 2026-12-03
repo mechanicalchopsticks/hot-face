@@ -1542,7 +1542,7 @@ final class RoutineEditorUITests: XCTestCase {
         verifyActiveHealthSession(in: app, spanish: false)
         XCTAssertTrue(app.staticTexts["Duration"].exists)
         press("Start set")
-        XCTAssertTrue(app.staticTexts["Get ready"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["preparationCountdown"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.staticTexts["Hold 1 of 1"].waitForExistence(timeout: 5))
         press("Pause")
         XCTAssertTrue(app.staticTexts["Paused"].waitForExistence(timeout: 2))
@@ -1553,12 +1553,20 @@ final class RoutineEditorUITests: XCTestCase {
         }
         press("Close")
         app.terminate()
-        launch(app, spanish: true)
+        app.launchArguments = [
+            "-AppleLanguages", "(es)", "-AppleLocale", "es_CR",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+        ]
+        app.launch()
         press("Continuar entrenamiento")
         XCTAssertTrue(app.staticTexts["En pausa"].waitForExistence(timeout: 5))
 
         press("Reanudar")
-        XCTAssertTrue(app.staticTexts["Prepárate"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["preparationCountdown"].waitForExistence(timeout: 2))
+        let preparation = XCTAttachment(screenshot: app.screenshot())
+        preparation.name = "Preparation at accessibility text size"
+        preparation.lifetime = .keepAlways
+        add(preparation)
         XCTAssertTrue(app.staticTexts["Sostenimiento 1 de 1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["activeHoldCountdown"].exists)
         let activeHold = XCTAttachment(screenshot: app.screenshot())
@@ -1573,7 +1581,7 @@ final class RoutineEditorUITests: XCTestCase {
         let start = button("Iniciar serie", in: app)
         XCTAssertTrue(start.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
         tap(start)
-        XCTAssertTrue(app.staticTexts["Prepárate"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["preparationCountdown"].waitForExistence(timeout: 2))
         press("Cerrar")
         XCTAssertTrue(button("Continuar entrenamiento", in: app).isHittable)
         XCTAssertTrue(button("Editar", in: app).waitForExistence(timeout: 20))
