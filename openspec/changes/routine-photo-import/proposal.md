@@ -2,24 +2,24 @@
 
 ## Why
 
-Entering a routine from a two-sided paper sheet is slow and error-prone. The app can prepare an editable draft while leaving uncertain interpretations to the user.
+Transcribing a sheet is slow. A gym-aware draft should be ready to train after reviewing only exceptions.
 
 ## What Changes
 
-- Extract a combined routine draft from two photos, including handwriting, colors, numbering, and prescriptions.
-- Let the user review and correct each day against the source images before saving.
-- Apply a gym-specific, confirmable convention for abdominal exercises without an assigned day.
+- Analyze one or two photos, select days and edit any field.
+- Resolve equipment, grouping, defaults and historical loads using the linked gym.
+- Create, append or replace days safely and retain source images with optional backup inclusion.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `routine-photo-import`: Extract, review, and save routine drafts from two photos.
+- `routine-photo-import`: Review and commit photo drafts with gym-specific rules and source retention.
 
 ### Modified Capabilities
 
-None.
+None. Automatic matching applies only to photo drafts. Manual history suggestions remain unchanged.
 
 ## Impact
 
-Builds on the manual routine editor and gym catalog from `gym-training-mvp`. May require a small authenticated extraction service, provider evaluation, image handling, and an import review flow. Offline training remains independent of extraction.
+Depends on `gym-profile-catalog`, the routine editor and session history. Coordinate attachment backup with `private-backup-restore`. Recognition technology remains open.
