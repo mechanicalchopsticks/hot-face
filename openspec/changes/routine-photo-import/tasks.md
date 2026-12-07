@@ -1,12 +1,25 @@
 # Tasks
 
-## 1. Photo import and review
+## 1. Capture and review
 
-- [ ] 1.1 Test review of a preloaded draft in Routines based on the analyzed photos. Walk through the days, correct a prescription, and inspect the editor result using sample data; refine the UI with the user before integrating extraction and saving.
-- [ ] 1.2 Define a structured extraction contract and reviewable draft. Validate synthetic examples covering both sides of the sheet, uncertain fields, and combined repetitions.
-- [ ] 1.3 Evaluate the visual extraction provider, cost, and image handling. Deliver a comparison and review the selection with the user before enabling paid services.
-- [ ] 1.4 Implement a minimal authenticated service and adapter. Keep keys out of the client and images out of logs. Test invalid requests, limits, timeouts, and retries.
-- [ ] 1.5 Evaluate extraction with rutina1 and rutina3 as authorized local samples. Verify differing legends, numbering, a crossed-out station, uncolored handwritten entries, and the distinction between MAQ and load.
-- [ ] 1.6 Implement editable review by day with an image reference. Verify corrections to order, names, times, per-side indications, and segments before saving.
-- [ ] 1.7 Implement the configurable gym convention that tentatively assigns abdominal exercises without a day to Day 1 for confirmation. Test that an explicit day takes priority and that other gyms do not use the convention by default.
-- [ ] 1.8 Integrate the reviewed draft with the routine editor and manual supersets. Verify that a missing load is filled only through user input or confirmation of a historical suggestion. Complete import, edit, and offline training and document what to review.
+- [ ] 1.1 Prototype a preloaded draft in Routines and review the exception flow and full editor with the user.
+- [ ] 1.2 Gate entry and commit by gym and session state. Test paused workouts, mixed sources, replacement, zoom and single-photo warnings.
+- [ ] 1.3 Define an engine-independent draft with source regions and uncertainty. Test cross-side ordering, legends, missing numbers, crossed-out stations and unassigned notes.
+- [ ] 1.4 Implement day selection and reversible exclusions. Verify corrections persist through retry and reselection.
+
+## 2. Gym interpretation
+
+- [ ] 2.1 Integrate gym-profile-catalog. Test aliases, MAQ, variants, compatibility, unknown entries, abdominal confirmation and explicit day priority.
+- [ ] 2.2 Verify inherited settings, optional printed sets, timed and per-side segments, 7+7+7, cardio notes and editable round boundaries.
+- [ ] 2.3 Test exact historical matching across archived and partial sessions, changed repetitions, missing loads and unchanged manual suggestions.
+
+## 3. Saving and recovery
+
+- [ ] 3.1 Integrate create, append and confirmed replacement. Test cancellation, completed and pending days, reactivation, cycle reset and preserved history.
+- [ ] 3.2 Implement offline attachment viewing and deletion. Verify failed saves and reopening a migrated store.
+- [ ] 3.3 Coordinate backup inclusion and exclusion with private-backup-restore. Test default restore, omitted images and frozen older backups.
+
+## 4. Recognition integration
+
+- [ ] 4.1 Resolve engine selection separately before integration. Evaluate accuracy, privacy, retention and cost with authorized local samples rutina1 and rutina3. Obtain approval before paid processing.
+- [ ] 4.2 Integrate the selected adapter and test failures, retries and offline training after import. Keep samples private and verify image data stays out of logs.

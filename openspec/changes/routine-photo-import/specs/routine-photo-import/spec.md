@@ -1,11 +1,11 @@
 ## Purpose
 
-Turn both sides of a paper workout sheet into an editable routine draft while exposing uncertain interpretations before anything is saved.
+Turn one or both sides of a paper workout sheet into an editable routine draft while exposing uncertain interpretations before anything is saved.
 
 ## ADDED Requirements
 
-### Requirement: Joint extraction from two photos
-The app SHALL combine printed text, handwriting, colors, and numbering from both selected photos into one draft. Import SHALL be allowed to require a connection without blocking training.
+### Requirement: Joint extraction from selected photos
+The app SHALL combine printed text, handwriting, colors, and numbering from one or two selected photos into one draft. Import SHALL be allowed to require a connection without blocking training.
 
 #### Scenario: A day spans both sides
 - **WHEN** a day's exercises appear across both photos
@@ -47,9 +47,83 @@ The app SHALL distinguish seconds, per-side repetitions, and combined segments, 
 - **WHEN** the sheet says to do at least 15 minutes of cardio every day
 - **THEN** the draft presents that instruction for review across days without inventing equipment or session position
 
-### Requirement: Confirmed routine creation
-Saving an import SHALL use the reviewed draft in the routine editor. Missing loads SHALL remain undefined until entered or a historical suggestion is confirmed, and supersets SHALL be available for manual definition.
+### Requirement: Eligibility and capture
+The app SHALL hide import for custom gyms and block import for any open workout, including paused workouts. Users SHALL be able to mix camera and gallery, zoom and replace either side independently before explicit analysis.
 
-#### Scenario: Save a draft with a missing load
-- **WHEN** the user saves a reviewed exercise without entering or confirming a load
-- **THEN** the exercise retains an undefined load in the created routine
+#### Scenario: Single side
+- **WHEN** one photo is selected
+- **THEN** a nonblocking warning allows analysis without inventing missing days
+
+#### Scenario: Open session
+- **WHEN** a session opens before saving
+- **THEN** the app blocks the import without modifying the routine
+
+### Requirement: Exception review
+The draft SHALL select all detected days initially, allow individual exclusion and reselection, and require review only for unresolved exceptions. Every field SHALL remain editable.
+
+#### Scenario: Exclude a day
+- **WHEN** a day with two exceptions is deselected
+- **THEN** its issues leave the pending count and reselecting restores edits without another analysis
+
+### Requirement: Gym interpretation
+The importer SHALL resolve MAQ by station number within the linked gym, normalize unique aliases and check variants and compatibility. The first gym SHALL inherit sets and rests from settings and retain printed sets as optional reference.
+
+#### Scenario: Unknown exercise
+- **WHEN** a station is known but the exercise is absent from the catalog
+- **THEN** the raw name remains editable for review and the user can proceed after resolving it
+
+#### Scenario: Conflicting equipment
+- **WHEN** a station is unknown or incompatible or a variant is unclear
+- **THEN** the app shows the source for correction without guessing a match
+
+### Requirement: Explicit rounds
+The app SHALL recognize clearly marked supersets, bisets and circuits with editable membership and order.
+
+#### Scenario: Unclear boundary
+- **WHEN** a mark could include a third exercise
+- **THEN** the user reviews the grouping against the source before saving
+
+### Requirement: Historical loads
+For the first gym the importer SHALL use only the latest performed weighted set matching gym, exercise, machine and variant. Recovered loads SHALL be editable before saving.
+
+#### Scenario: Changed repetitions
+- **WHEN** matching sets used 40, 50 and finally 45 kg and the target changes from 10 to 15 reps
+- **THEN** the draft retains 45 kg and requests review with both prescriptions
+
+#### Scenario: Same repetitions
+- **WHEN** the exact match has unchanged repetitions
+- **THEN** the last weight is applied without confirmation
+
+#### Scenario: No match
+- **WHEN** no matching weighted set exists
+- **THEN** the load remains undefined without blocking save and ambiguous matches require review
+
+### Requirement: Import destinations
+Users SHALL be able to create a routine, append selected days or replace a selected day after explicit confirmation while preserving history.
+
+#### Scenario: Append
+- **WHEN** the user adds two days
+- **THEN** both follow existing days in selected order
+
+#### Scenario: Completed day
+- **WHEN** a completed day is replaced
+- **THEN** it remains completed and the replacement is playable next cycle unless explicitly reactivated immediately
+
+#### Scenario: Pending day
+- **WHEN** a pending day is replaced
+- **THEN** the new exercises are immediately available
+
+### Requirement: Source photos
+The app SHALL retain originals locally with the routine for offline viewing, zoom and individual deletion. Backups SHALL include photos by default with an exclusion option.
+
+#### Scenario: Exclude photos
+- **WHEN** a backup omits images
+- **THEN** local originals remain and the backup restores usable routines without images
+
+#### Scenario: Delete one side
+- **WHEN** the user deletes one image
+- **THEN** the other side, routine and history remain intact
+
+#### Scenario: Default restore
+- **WHEN** a default backup is restored
+- **THEN** the original photos are accessible from their routines
