@@ -11,8 +11,9 @@ Use this file as the entry point across sessions. Each change's tasks.md owns co
 
 ## Handoff
 
-- **2026-12-08** — Planning only. No implementation tasks completed in this pass.
-- **Next** — [Consolidate persistence, task 1.1](changes/consolidate-training-persistence/tasks.md). Capture the original store before touching the schema.
+- **2026-12-08** — [Consolidate persistence](changes/consolidate-training-persistence/tasks.md), 6/6 tasks complete on `codex/consolidate-training-persistence`. Captured development-v5.store before the schema change. All 130 package tests passed on macOS with Xcode 27.2, including the unreadable store, frozen V5, empty inventories, receipt replay and concurrent writers. Strict Swift lint passed. App and extension built for simulator and device. On the signed iPhone 15 Pro build, the user confirmed that completing a set from the Lock Screen recorded exactly one set after reopening.
+- **Simulator evidence** — On a fresh iPhone 18 Pro simulator (iOS 27.2), one process used the public TrainingKit APIs to create a gym, routine, cycle and workout locally and log the first set. A second process reopened the same store and verified the same session, selected gym and routine, exactly one performed set and set 2 next. The separate XCTest UI runs stalled at runner launch and provided no UI result.
+- **Next** — Review step 01 before archiving. Continue with [the coverage baseline](changes/strengthen-architecture-test-coverage/tasks.md), task 1.1.
 - **Parallel** — [Catalog tasks 1.1–1.4](changes/gym-profile-catalog/tasks.md) can start now. Task 1.3 needs confirmed station data, weights and sheet examples. Keep unverified entries out of the bundled profile.
 - **Integration gate** — Start catalog task 2.1 after steps 01–04 and catalog section 1. Keep the catalog as the first complete workflow through the new application layer.
 

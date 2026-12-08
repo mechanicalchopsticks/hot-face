@@ -2,12 +2,7 @@ import Foundation
 import SwiftData
 import TrainingDomain
 
-public enum TrainingSchemaV2: VersionedSchema {
-    public static let versionIdentifier = Schema.Version(2, 0, 0)
-    public static var models: [any PersistentModel.Type] {
-        TrainingSchemaV1.models + [CommandReceipt.self]
-    }
-
+extension TrainingSchemaV1 {
     @Model
     final class CommandReceipt {
         @Attribute(.unique) private(set) var id: UUID

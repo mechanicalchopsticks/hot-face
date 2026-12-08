@@ -3,6 +3,12 @@ Gym companion app
 
 [Plan de refactorización y continuidad entre sesiones](openspec/refactoring-plan.md)
 
+## Almacenamiento durante el desarrollo personal
+
+La nueva versión V1 consolida los esquemas anteriores V1–V5. Para probarla, usa una instalación limpia con datos de prueba. No se garantiza la migración de instalaciones anteriores. Si necesitas conservar datos, guarda una copia con la versión que los creó antes de actualizar. Si el almacén no abre, conserva el original y usa esa versión para recuperarlo. La aplicación no debe borrar ni reemplazar datos al fallar.
+
+Consulta el [inventario de datos de prueba](TrainingKit/Tests/TrainingRepositoryTests/Fixtures/README.md).
+
 ## Crear la primera rutina con el inventario del gimnasio
 
 Puedes ingresar la rutina directamente en la app, sin preparar ni importar un archivo Markdown.
