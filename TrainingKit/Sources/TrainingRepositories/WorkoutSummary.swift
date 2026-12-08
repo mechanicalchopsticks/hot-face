@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import TrainingApplication
 import TrainingDomain
 
 public struct WorkoutSummary: Identifiable, Sendable {

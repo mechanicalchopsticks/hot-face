@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import TrainingApplication
 
 public struct TrainingNote: Identifiable, Equatable, Sendable {
     public let id: UUID
