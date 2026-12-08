@@ -1,0 +1,21 @@
+# Copy into profiles/ and replace the example with confirmed details.
+extends: default
+id: example
+name: Example Gym
+version: 1
+inventories:
+  fixedBars: []
+machines:
+  - id: leg-press
+    name: Leg press
+    station: "01"
+    kind: plateLoadedMachine
+    inventory: plates
+    unit: lb
+exercises:
+  - id: leg-press
+    name: Leg press
+    aliases: [Press]
+    variants: [Single leg]
+    machines: [leg-press]
+    equipmentTypes: [plateLoadedMachine]

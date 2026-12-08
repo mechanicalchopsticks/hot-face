@@ -1,0 +1,44 @@
+extends: default
+id: power-house-zaragoza
+name: Power House Zaragoza
+version: 1
+machines:
+  - id: knee-extension
+    name: Extensión de rodilla
+    station: "14"
+    kind: selectorizedMachine
+    unit: kg
+    availableLoads: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130]
+  - id: seated-leg-curl
+    name: Flexión sentada
+    station: "15"
+    kind: selectorizedMachine
+    unit: kg
+    availableLoads: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130]
+  - id: lying-leg-curl
+    name: Flexión acostada
+    station: "16"
+    kind: selectorizedMachine
+    unit: kg
+    availableLoads: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130]
+exercises:
+  - id: knee-extension
+    name: Extensión de rodilla
+    aliases: [Ext. rodilla]
+    machines: [knee-extension]
+  - id: seated-leg-curl
+    name: Flexión sentada
+    aliases: [Flex. sentado]
+    machines: [seated-leg-curl]
+  - id: lying-leg-curl
+    name: Flexión acostada
+    aliases: [Flex. acostado]
+    machines: [lying-leg-curl]
+photoImport:
+  enabled: true
+  stationColumn: MAQ
+  dayLegend: perSheet
+  sets: settingsWithPrintedOverride
+  rests: settings
+  loads: performedHistory
+  unassignedAbdominals: confirmDayOne
