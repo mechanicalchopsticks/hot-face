@@ -1,6 +1,8 @@
 # HotFace
 Gym companion app
 
+[Plan de refactorización y continuidad entre sesiones](openspec/refactoring-plan.md)
+
 ## Crear la primera rutina con el inventario del gimnasio
 
 Puedes ingresar la rutina directamente en la app, sin preparar ni importar un archivo Markdown.

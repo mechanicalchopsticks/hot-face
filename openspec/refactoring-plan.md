@@ -1,0 +1,43 @@
+# HotFace refactoring plan
+
+Use this file as the entry point across sessions. Each change's tasks.md owns completion status. The table gives the recommended order and exit criteria. Planning completion does not imply implementation.
+
+## Resume work
+
+1. Open the branch containing this plan. Check `git status -sb` and `openspec list --json`. Match the names below, ignoring unrelated changes.
+2. Start with the first unfinished prerequisite. For an active change run `openspec status --change <name>` and read its proposal, design, applicable specs and first unchecked task. For an archived change look under `openspec/changes/archive/*-<name>/` and use the merged specs. A missing directory alone does not prove completion.
+3. When implementing, mark verified tasks in their own checklists. Record the last verified result, environment, remaining blockers and next task in the handoff below. Update links when archiving. Commit the handoff with the work so another checkout can resume.
+4. Before closing a change, run `openspec validate <name> --strict`. Follow AGENTS.md for Swift formatting, package tests and lint. Build affected app and extension targets. Record simulator and physical device coverage separately.
+
+## Handoff
+
+- **2026-12-08** — Planning only. No implementation tasks completed in this pass.
+- **Next** — [Consolidate persistence, task 1.1](changes/consolidate-training-persistence/tasks.md). Capture the original store before touching the schema.
+- **Parallel** — [Catalog tasks 1.1–1.4](changes/gym-profile-catalog/tasks.md) can start now. Task 1.3 needs confirmed station data, weights and sheet examples. Keep unverified entries out of the bundled profile.
+- **Integration gate** — Start catalog task 2.1 after steps 01–04 and catalog section 1. Keep the catalog as the first complete workflow through the new application layer.
+
+## Delivery sequence
+
+| Step | OpenSpec checklist | Exit evidence |
+| --- | --- | --- |
+| 01 | [consolidate-training-persistence](changes/consolidate-training-persistence/tasks.md) | One development schema, clean offline setup, safe failure and recovery |
+| 02 | [strengthen-architecture-test-coverage](changes/strengthen-architecture-test-coverage/tasks.md) | Command replay, concurrent writes, recovery and reference timings recorded |
+| 03 | [introduce-training-application](changes/introduce-training-application/tasks.md) | Portable operations and projections compile without SwiftData or iOS services |
+| 04 | [introduce-dependency-composition](changes/introduce-dependency-composition/tasks.md) | App and intent use injectable factories with the same coordinated store |
+| 05 | [gym-profile-catalog](changes/gym-profile-catalog/tasks.md) | Offline linking, unlinking, conflict resolution and version upgrades survive reopening |
+| 06 | [extract-workout-use-cases](changes/extract-workout-use-cases/tasks.md) | App and locked controls share atomic session operations |
+| 07 | [refactor-workout-presentation](changes/refactor-workout-presentation/tasks.md) | Train and active session models own refresh and action state |
+| 08 | [isolate-ios-integrations](changes/isolate-ios-integrations/tasks.md) | Locked controls and optional service failures verified on iPhone |
+| 09 | [refactor-routine-management](changes/refactor-routine-management/tasks.md) | Routine drafts, cycles and session snapshots retain their semantics |
+| 10 | [refactor-gym-management](changes/refactor-gym-management/tasks.md) | Manual gym workflows reuse catalog identity and persistence rules |
+| 11 | [refactor-history-and-progression](changes/refactor-history-and-progression/tasks.md) | Stable export, notes and progression results |
+| 12 | [benchmark-training-persistence](changes/benchmark-training-persistence/tasks.md) | Matched comparison against step 02 and a documented decision |
+| 13 | [consolidate-architecture](changes/consolidate-architecture/tasks.md) | Dependency checks, isolated diagnostics and verified test discovery |
+
+## Decisions to carry forward
+
+- Personal development permits a clean break from the historical SwiftData V1–V5 chain. Keep the new V1 mutable during this period. Document incompatible changes explicitly. Never reset a store automatically on failure or delete personal data as part of applying this plan.
+- Preserve original fixtures. Keep compatibility checks for current encoded payloads, app and extension communication, CSV and backups. Profile versions govern content updates independently of the local schema.
+- Before distribution to other users, freeze a supported baseline and require upgrade tests. Reconcile private-distribution-validation, private-backup-restore and routine-photo-import with that baseline before their migration tests. Their requirements remain in effect.
+- Keep TrainingDomain independent. TrainingApplication owns workflows and contracts. TrainingRepositories owns SwiftData mapping and atomic writes. Platform adapters own effects. SwiftUI owns presentation. Keep SessionCommand, WorkoutTimeline, snapshots, injected clocks and command receipts.
+- Step 05 owns catalog reconciliation. Step 10 migrates remaining manual operations. Step 12 measures performance only. Any change to container lifetime needs its own evidence and recovery checks.
