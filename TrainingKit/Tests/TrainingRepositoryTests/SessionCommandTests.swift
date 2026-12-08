@@ -406,6 +406,11 @@ struct SessionCommandTests {
         let revision = try #require(WorkoutActivityState(ready).timerStartRevision)
         try control(.start, revision: revision, at: 10)
         #expect(throws: SessionCommandError.invalidTimerTransition) { try control(.pause, revision: 1, at: 11) }
+        let restarted = try f.workout(at: 11)
+        #expect(restarted.timer?.revision == revision + 1)
+        #expect(restarted.timer?.exerciseStart == FixedClock(13).now)
+        #expect(restarted.timer?.phase(at: FixedClock(11).now) == .preparation)
+        #expect(restarted.nextSet?.number == 1)
         try control(.cancel, revision: revision + 1, at: 11)
         _ = try f.store.apply(f.command(.skipAndAdvance(exerciseID: f.exercise.id)), clock: FixedClock(12))
         #expect(try f.workout(at: 12).nextSet == nil)
@@ -763,6 +768,43 @@ struct SessionCommandTests {
             Bundle.module.url(forResource: "pre-session-timer", withExtension: "json", subdirectory: "Fixtures"))
         let plan = try JSONDecoder().decode(SessionPrescription.self, from: Data(contentsOf: url))
         #expect(plan.timer == nil && plan.day.exercises.first?.segments == [.seconds(20)])
+    }
+
+    @Test(arguments: [false, true])
+    func expiryRecordsOneSetAcrossReopens(staleControlFirst: Bool) throws {
+        let f = try Fixture(exercise: .init(name: "Plank", sets: 2, segments: [.seconds(5)]))
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        _ = try f.store.apply(f.start, clock: FixedClock(0))
+        let start = f.command(.controlTimer(exerciseID: f.exercise.id, number: 1, expectedRevision: 0, action: .start))
+        _ = try f.store.apply(start, clock: FixedClock(0))
+        #expect(try f.workout(at: 2.999).timer?.phase(at: FixedClock(2.999).now) == .preparation)
+        #expect(try f.workout(at: 3).timer?.phase(at: FixedClock(3).now) == .exercise)
+        #expect(try f.workout(at: 7.999).nextSet?.number == 1)
+
+        // A late Lock Screen action can wake the store before the first foreground read.
+        if staleControlFirst {
+            let pause = f.command(
+                .controlTimer(exerciseID: f.exercise.id, number: 1, expectedRevision: 1, action: .pause))
+            #expect(throws: SessionCommandError.invalidTimerTransition) {
+                try f.store.apply(pause, clock: FixedClock(8))
+            }
+        }
+        let resting = try f.workout(at: 8)
+        let rest = try #require(resting.activeRest(at: FixedClock(8).now))
+        #expect(rest.endsAt == FixedClock(113).now)
+        #expect(try f.workout(at: 8).rest?.id == rest.id)
+        #expect(try f.workout(at: 112.999).activeRest(at: FixedClock(112.999).now)?.id == rest.id)
+        for time in [113.0, 3600.0] {
+            let recovered = try f.workout(at: time)
+            #expect(recovered.activeRest(at: FixedClock(time).now) == nil)
+            #expect(recovered.timer == nil && recovered.nextSet?.number == 2)
+            #expect(recovered.nextSet?.exercise.id == f.exercise.id)
+        }
+        try f.store.withContext { context in
+            let sets = try context.fetch(FetchDescriptor<V1.PerformedSet>())
+            #expect(sets.map(\.id) == [rest.id])
+            #expect(sets.first?.performedAt == FixedClock(8).now)
+        }
     }
 
     @Test func timedWorkoutRecoversPauseAndLogsOnlyPerformedSeconds() throws {
