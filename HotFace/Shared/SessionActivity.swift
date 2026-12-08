@@ -1,7 +1,6 @@
 import ActivityKit
 import AppIntents
 import Foundation
-import TrainingAdapters
 import TrainingApplication
 import TrainingDomain
 import TrainingRepositories
@@ -50,9 +49,10 @@ struct SessionControlIntent: LiveActivityIntent {
             activity.activityState == .active || activity.activityState == .stale,
             let id = UUID(uuidString: exerciseID), let action = WorkoutAction(rawValue: action)
         else { throw SessionActivityError.stale }
+        let dependencies = TrainingDependencies.live()
         let controller = SessionActivityController.shared
         do {
-            let store = try TrainingStorage.openStore()
+            let store = try dependencies.openStore()
             let command: SessionCommand.Action
             if let revision {
                 command = .controlTimer(exerciseID: id, number: number, expectedRevision: revision, action: action)
@@ -63,7 +63,7 @@ struct SessionControlIntent: LiveActivityIntent {
             guard
                 try store.apply(
                     .init(sessionID: activity.attributes.sessionID, action: command),
-                    clock: SystemWorkoutClock()) == .applied
+                    clock: dependencies.clock) == .applied
             else { throw SessionActivityError.stale }
         } catch {
             await controller.refresh().value
@@ -73,10 +73,11 @@ struct SessionControlIntent: LiveActivityIntent {
         // A locked intent can be suspended as soon as it returns. Publish the end of
         // the three-second preparation before handing control back to iOS.
         if action == .start || action == .resume,
-            let workout = try? TrainingStorage.openStore().openWorkout(), workout.id == activity.attributes.sessionID,
-            let start = workout.timer?.exerciseStart, start > .now, start.timeIntervalSinceNow <= 3
+            let workout = try? dependencies.openWorkout(), workout.id == activity.attributes.sessionID,
+            let start = workout.timer?.exerciseStart, start > dependencies.clock.now,
+            start.timeIntervalSince(dependencies.clock.now) <= 3
         {
-            try? await Task.sleep(for: .seconds(max(0, start.timeIntervalSinceNow)))
+            try? await Task.sleep(for: .seconds(max(0, start.timeIntervalSince(dependencies.clock.now))))
             await controller.refresh().value
         }
         NotificationCenter.default.post(name: .workoutControlPerformed, object: nil)
@@ -114,7 +115,13 @@ extension WorkoutTimingCue.Kind {
 
 @MainActor @Observable
 final class SessionActivityController {
-    static let shared = SessionActivityController()
+    static let shared = SessionActivityController(loadWorkout: TrainingDependencies.live().openWorkout)
+    private let loadWorkout: OpenWorkoutQuery
+
+    init(loadWorkout: OpenWorkoutQuery) {
+        self.loadWorkout = loadWorkout
+    }
+
     private(set) var controlsUnavailable = false
     private(set) var cuesUnavailable = false
     private(set) var canRequestSounds = false
@@ -146,7 +153,7 @@ final class SessionActivityController {
         let notifications = Task {
             await previousNotifications?.value
             do {
-                let workout = try TrainingStorage.openStore().openWorkout()
+                let workout = try loadWorkout()
                 let scheduled = await scheduleWorkoutAudio?(workout?.countdownCues ?? []) ?? []
                 try await updateNotifications(for: workout, scheduled: scheduled)
             } catch { cuesUnavailable = true }
@@ -159,7 +166,7 @@ final class SessionActivityController {
         let task = Task {
             await previous?.value
             do {
-                let workout = try TrainingStorage.openStore().openWorkout()
+                let workout = try loadWorkout()
                 let state = workout.map(SessionActivity.ContentState.init)
                 boundaryTask?.cancel()
                 var current: Activity<SessionActivity>?

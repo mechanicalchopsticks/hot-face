@@ -1,4 +1,7 @@
 import Foundation
+import TrainingAdapters
+import TrainingApplication
+import TrainingDomain
 import TrainingRepositories
 
 enum TrainingStorage {
@@ -10,21 +13,30 @@ enum TrainingStorage {
         return group.appendingPathComponent("Library/Application Support", isDirectory: true)
     }
 
-    static func openStore() throws -> CoordinatedModelStore {
+    static func storeFactory() -> TrainingStoreFactory {
         #if targetEnvironment(simulator)
-            if let value = ProcessInfo.processInfo.environment["HOTFACE_UI_TEST_STORE_ID"],
-                let id = UUID(uuidString: value)
-            {
-                // Keep the test store across system relaunches during HealthKit recovery.
-                let directory = try applicationSupportDirectory()
-                    .appendingPathComponent("UITestStores", isDirectory: true)
-                    .appendingPathComponent(id.uuidString, isDirectory: true)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                return CoordinatedModelStore(trainingDirectory: directory)
-            }
+            let testStoreID = ProcessInfo.processInfo.environment["HOTFACE_UI_TEST_STORE_ID"].flatMap(
+                UUID.init(uuidString:))
+        #else
+            let testStoreID: UUID? = nil
         #endif
-        let directory = try applicationSupportDirectory().appendingPathComponent("Training", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return CoordinatedModelStore(trainingDirectory: directory)
+        return TrainingStoreFactory(applicationSupport: applicationSupportDirectory, testStoreID: testStoreID)
+    }
+
+    static func openStore() throws -> CoordinatedModelStore {
+        try storeFactory().open()
+    }
+}
+
+struct TrainingDependencies {
+    let clock: any WorkoutClock
+    let openStore: () throws -> CoordinatedModelStore
+
+    static func live() -> Self {
+        Self(clock: SystemWorkoutClock(), openStore: TrainingStorage.storeFactory().open)
+    }
+
+    var openWorkout: OpenWorkoutQuery {
+        OpenWorkoutQuery(clock: clock, openReader: { try openStore() })
     }
 }

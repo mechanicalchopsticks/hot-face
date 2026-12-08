@@ -9,9 +9,11 @@ private struct FixedClock: WorkoutClock {
 
 private final class WorkoutFake: OpenWorkoutReading, SessionCommandApplying {
     var workout: OpenWorkout?
+    var readDate: Date?
     var readError: SessionCommandError?
 
     func openWorkout(clock: (any WorkoutClock)?) throws -> OpenWorkout? {
+        readDate = clock?.now
         if let readError { throw readError }
         return workout
     }
@@ -34,24 +36,39 @@ private final class WorkoutFake: OpenWorkoutReading, SessionCommandApplying {
     let fake = WorkoutFake()
     fake.workout = try OpenWorkout(
         id: UUID(), prescription: prescription, skipped: [], performedNumbers: [:], last: nil, at: clock.now)
-    let reader: any OpenWorkoutReading = fake
+    let loadWorkout = OpenWorkoutQuery(clock: clock) { fake }
     let writer: any SessionCommandApplying = fake
-    let workout = try #require(try reader.openWorkout(clock: clock))
+    let workout = try #require(try loadWorkout())
+    #expect(fake.readDate == clock.now)
     #expect(workout.nextSet?.exercise.id == exercise.id)
     #expect(workout.nextSet?.number == 1)
     let discard = SessionCommand(sessionID: workout.id, action: .discard)
     #expect(try writer.apply(discard, clock: clock) == .applied)
-    #expect(try reader.openWorkout(clock: clock) == nil)
+    #expect(try loadWorkout() == nil)
 }
 
 @Test func failedReadsAndCommandsRemainDistinctFromAnEmptySession() throws {
     let fake = WorkoutFake()
     let clock = FixedClock()
-    let reader: any OpenWorkoutReading = fake
+    let loadWorkout = OpenWorkoutQuery(clock: clock) { fake }
     let writer: any SessionCommandApplying = fake
     fake.readError = .invalidTimerTransition
-    #expect(throws: SessionCommandError.invalidTimerTransition) { try reader.openWorkout(clock: clock) }
+    #expect(throws: SessionCommandError.invalidTimerTransition) { try loadWorkout() }
     #expect(throws: SessionCommandError.sessionNotFound) {
         try writer.apply(.init(sessionID: UUID(), action: .discard), clock: clock)
     }
+}
+
+@Test func queryRetriesOpeningAfterFailure() throws {
+    let fake = WorkoutFake()
+    var attempts = 0
+    let query = OpenWorkoutQuery(clock: FixedClock()) {
+        attempts += 1
+        if attempts == 1 { throw CocoaError(.fileReadNoPermission) }
+        return fake
+    }
+    #expect(attempts == 0)
+    #expect(throws: CocoaError(.fileReadNoPermission)) { try query() }
+    #expect(try query() == nil)
+    #expect(attempts == 2)
 }
