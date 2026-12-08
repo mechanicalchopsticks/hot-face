@@ -24,7 +24,7 @@ struct TrainingTabView: View {
                 HistoryView()
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                GymSettingsView { gymID in
+                GymSettingsView(operations: dependencies.gymCatalog, openStore: dependencies.openStore) { gymID in
                     newRoutineGymID = gymID
                     selectedTab = .routines
                 }

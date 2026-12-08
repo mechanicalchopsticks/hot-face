@@ -1,6 +1,226 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Could not update gym profiles. Saved gyms are still available." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron actualizar los perfiles. Tus gimnasios guardados siguen disponibles."
+          }
+        }
+      }
+    },
+    "Gym profile" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil de gimnasio"
+          }
+        }
+      }
+    },
+    "Eligible for photo import" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compatible con la importación de fotos"
+          }
+        }
+      }
+    },
+    "Unlink profile" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desvincular perfil"
+          }
+        }
+      }
+    },
+    "Review profile" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar perfil"
+          }
+        }
+      }
+    },
+    "Link to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vincular con %@"
+          }
+        }
+      }
+    },
+    "Retired station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estación retirada"
+          }
+        }
+      }
+    },
+    "Could not update gym profile" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo actualizar el perfil del gimnasio"
+          }
+        }
+      }
+    },
+    "Custom gym" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gimnasio personalizado"
+          }
+        }
+      }
+    },
+    "Your gym, routines and history stay in place. Cancel to leave everything unchanged." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se conservarán tu gimnasio, tus rutinas y tu historial. Cancela para salir sin cambios."
+          }
+        }
+      }
+    },
+    "Replace local weights with profile values" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar pesos locales con los del perfil"
+          }
+        }
+      }
+    },
+    "Station match" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coincidencia de estación"
+          }
+        }
+      }
+    },
+    "Choose a match" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una coincidencia"
+          }
+        }
+      }
+    },
+    "Keep local · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar local · %@"
+          }
+        }
+      }
+    },
+    "Replace · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar · %@"
+          }
+        }
+      }
+    },
+    "Skip station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omitir estación"
+          }
+        }
+      }
+    },
+    "Removed locally" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminada localmente"
+          }
+        }
+      }
+    },
+    "New station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva estación"
+          }
+        }
+      }
+    },
+    "Apply" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicar"
+          }
+        }
+      }
+    },
+    "Could not apply profile. Review the latest data and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo aplicar el perfil. Revisa los datos actuales e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Local: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local: %@"
+          }
+        }
+      }
+    },
+    "Profile: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil: %@"
+          }
+        }
+      }
+    },
     "View exercise details" : {
       "localizations" : {
         "es" : {

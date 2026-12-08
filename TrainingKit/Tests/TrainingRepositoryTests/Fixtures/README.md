@@ -4,6 +4,7 @@ Always copy stores to a temporary directory before opening them. Preserve the or
 
 | Fixture | Coverage |
 | --- | --- |
+| before-gym-catalog.store | Created with 53a3159 before adding optional catalog data. A custom Power House Zaragoza gym with no fixed bars and a checkpointed WAL. |
 | development-v5.store | Last development schema before consolidation, generated with commit 4d09db5 on macOS using createGym("Frozen V5") and saveInventory([], for: .plates, in: gym.id). The WAL was empty at capture. |
 | active-gym-v4.store | Active gym, equipment and deletion references |
 | shared-equipment-v3.store | Shared equipment, explicit set counts and historical snapshots |

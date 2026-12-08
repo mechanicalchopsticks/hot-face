@@ -1,4 +1,5 @@
 import SwiftUI
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
 import TrainingRepositories
@@ -7,15 +8,45 @@ import TrainingRepositories
 @MainActor
 private final class GymSettingsModel {
     private(set) var catalog: GymCatalog?
+    private(set) var profiles: [GymCatalogProfile] = []
+    var catalogFailed = false
+    let operations: GymCatalogOperations
+    let openStore: () throws -> CoordinatedModelStore
+
+    init(operations: GymCatalogOperations, openStore: @escaping () throws -> CoordinatedModelStore) {
+        self.operations = operations
+        self.openStore = openStore
+    }
+
+    func load() throws {
+        do {
+            profiles = try operations.profiles()
+            try operations.updateLinkedGyms()
+            catalogFailed = false
+        } catch { catalogFailed = true }
+        try refresh()
+    }
+
+    func refresh() throws {
+        try update { try $0.gymCatalog() }
+    }
 
     func update(_ action: (CoordinatedModelStore) throws -> GymCatalog) throws {
-        catalog = try action(TrainingStorage.openStore())
+        catalog = try action(openStore())
     }
 }
 
 struct GymSettingsView: View {
     let startRoutine: (UUID) -> Void
-    @State private var model = GymSettingsModel()
+    @State private var model: GymSettingsModel
+
+    init(
+        operations: GymCatalogOperations, openStore: @escaping () throws -> CoordinatedModelStore,
+        startRoutine: @escaping (UUID) -> Void
+    ) {
+        self.startRoutine = startRoutine
+        _model = State(initialValue: GymSettingsModel(operations: operations, openStore: openStore))
+    }
     @State private var addingGym = false
     @State private var path: [UUID] = []
     @State private var loadFailed = false
@@ -75,6 +106,12 @@ struct GymSettingsView: View {
                                 }
                             }
                         }
+                        if model.catalogFailed {
+                            Section {
+                                Text("Could not update gym profiles. Saved gyms are still available.")
+                                Button("Try again", action: load)
+                            }
+                        }
                         Section("Training") { WeightProgressionPicker(showsScope: true) }
                     }
                     .listSectionSpacing(14)
@@ -106,7 +143,13 @@ struct GymSettingsView: View {
                 }
             }
             .sheet(isPresented: $addingGym) {
-                GymNameEditor(title: "Add gym") { name in
+                GymNameEditor(
+                    title: "Add gym", profiles: model.profiles,
+                    createProfile: { id in
+                        try model.operations.create(profileID: id)
+                        try model.refresh()
+                    }
+                ) { name in
                     try model.update { try $0.createGym(name: name) }
                 }
             }
@@ -116,7 +159,7 @@ struct GymSettingsView: View {
 
     private func load() {
         do {
-            try model.update { try $0.gymCatalog() }
+            try model.load()
             loadFailed = false
         } catch {
             loadFailed = true
@@ -127,12 +170,14 @@ struct GymSettingsView: View {
 private struct GymProfileView: View {
     enum Editor: Identifiable {
         case name, deleteGym
+        case profile(GymLinkPreview)
         case inventory(GymInventory.Kind)
         case equipment(EquipmentDescription?)
 
         var id: String {
             switch self {
             case .inventory(let kind): "inventory-\(kind)"
+            case .profile: "profile"
             case .name: "name"
             case .deleteGym: "deleteGym"
             case .equipment(let existing): existing?.id.uuidString ?? "newEquipment"
@@ -148,6 +193,7 @@ private struct GymProfileView: View {
     @Environment(\.locale) private var locale
     @State private var editor: Editor?
     @State private var selectionFailed = false
+    @State private var profileFailed = false
     let didDelete: (UUID?) -> Void
     @State private var deletionFailed = false
 
@@ -171,6 +217,36 @@ private struct GymProfileView: View {
                 }
                 if model.catalog?.activeGymID != gym.id {
                     Button("Set as active gym") { confirmingSelection = true }
+                }
+            }
+            if !model.profiles.isEmpty || gym.catalogLink?.linked == true {
+                Section("Gym profile") {
+                    if let link = gym.catalogLink, link.linked {
+                        Text(verbatim: link.base.name)
+                        if link.importRules != nil { Label("Eligible for photo import", systemImage: "photo") }
+                        Button("Unlink profile") {
+                            do {
+                                try model.operations.unlink(gymID: gym.id)
+                                try model.refresh()
+                            } catch { profileFailed = true }
+                        }
+                    }
+                    ForEach(model.profiles) { profile in
+                        if gym.catalogLink?.linked != true || gym.catalogLink?.base.id == profile.id {
+                            Button {
+                                do {
+                                    editor = .profile(
+                                        try model.operations.preview(gymID: gym.id, profileID: profile.id))
+                                } catch { profileFailed = true }
+                            } label: {
+                                if gym.catalogLink?.linked == true {
+                                    Text("Review profile")
+                                } else {
+                                    Text("Link to \(profile.name)")
+                                }
+                            }
+                        }
+                    }
                 }
             }
             Section("Shared weights") {
@@ -201,6 +277,9 @@ private struct GymProfileView: View {
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(verbatim: item.name).font(.headline)
+                                if gym.catalogLink?.retired.contains(item.id) == true {
+                                    Text("Retired station").font(.caption)
+                                }
                                 Text(item.kind.title).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -217,7 +296,7 @@ private struct GymProfileView: View {
             Section {
                 Button("Delete gym", role: .destructive) {
                     do {
-                        try TrainingStorage.openStore().checkGymDeletion(gym.id)
+                        try model.openStore().checkGymDeletion(gym.id)
                         editor = .deleteGym
                     } catch RoutineEditorError.openSession(let id) { openSessionID = id } catch {
                         deletionFailed = true
@@ -230,6 +309,8 @@ private struct GymProfileView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editor) { editor in
             switch editor {
+            case .profile(let review):
+                GymLinkReview(review: review, model: model)
             case .deleteGym:
                 let replacements =
                     model.catalog?.activeGymID == gym.id ? (model.catalog?.gyms ?? []).filter { $0.id != gym.id } : []
@@ -269,6 +350,7 @@ private struct GymProfileView: View {
             Text("Your active routine will be archived. Start a new routine in the selected gym.")
         }
         .resolveOpenSession($openSessionID)
+        .alert("Could not update gym profile", isPresented: $profileFailed) { Button("OK") {} }
         .alert("Could not delete gym", isPresented: $deletionFailed) { Button("OK") {} }
         .alert("Could not select gym", isPresented: $selectionFailed) {
             Button("OK", role: .cancel) {}
@@ -338,13 +420,22 @@ private struct GymNameEditor: View {
     @Environment(\.dismiss) private var dismiss
     let title: LocalizedStringKey
     @State var name = ""
+    var profiles: [GymCatalogProfile] = []
+    var createProfile: ((String) throws -> Void)?
+    @State private var selectedProfile: String?
     let onSave: (String) throws -> Void
     @State private var saveFailed = false
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Gym name", text: $name)
+                if !profiles.isEmpty {
+                    Picker("Gym profile", selection: $selectedProfile) {
+                        Text("Custom gym").tag(nil as String?)
+                        ForEach(profiles) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+                    }
+                }
+                if selectedProfile == nil { TextField("Gym name", text: $name) }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -354,7 +445,8 @@ private struct GymNameEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
-                        .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(
+                            selectedProfile == nil && name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .alert("Could not save gym", isPresented: $saveFailed) {
@@ -365,7 +457,7 @@ private struct GymNameEditor: View {
 
     private func save() {
         do {
-            try onSave(name)
+            if let selectedProfile, let createProfile { try createProfile(selectedProfile) } else { try onSave(name) }
             dismiss()
         } catch {
             saveFailed = true
@@ -393,5 +485,110 @@ struct WeightProgressionPicker: View {
         }
         .pickerStyle(.menu)
         .accessibilityIdentifier("weightProgressionMode")
+    }
+}
+
+private struct GymLinkReview: View {
+    let review: GymLinkPreview
+    let model: GymSettingsModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var choices: [String: GymLinkPreview.Choice] = [:]
+    @State private var inventories: Set<GymInventory.Kind> = []
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(verbatim: review.profile.name).font(.headline)
+                    Text("Your gym, routines and history stay in place. Cancel to leave everything unchanged.")
+                }
+                if !review.inventoryDifferences.isEmpty {
+                    Section("Replace local weights with profile values") {
+                        ForEach(review.inventoryDifferences, id: \.self) { kind in
+                            Toggle(
+                                kind.title,
+                                isOn: Binding(
+                                    get: { inventories.contains(kind) },
+                                    set: { if $0 { inventories.insert(kind) } else { inventories.remove(kind) } }))
+                            weights(review.original.inventory[kind], review.profile.inventories[kind])
+                        }
+                    }
+                }
+                ForEach(review.profile.machines) { machine in
+                    Section {
+                        Text(verbatim: "\(machine.station) · \(machine.name)").font(.headline)
+                        if let matches = review.candidates[machine.id] {
+                            Picker("Station match", selection: $choices[machine.id]) {
+                                Text("Choose a match").tag(nil as GymLinkPreview.Choice?)
+                                ForEach(matches) { item in
+                                    Text("Keep local · \(item.name)").tag(
+                                        Optional(GymLinkPreview.Choice.keepLocal(item.id)))
+                                    Text("Replace · \(item.name)").tag(
+                                        Optional(GymLinkPreview.Choice.useProfile(item.id)))
+                                }
+                                Text("Skip station").tag(Optional(GymLinkPreview.Choice.omit))
+                            }
+                            loadComparison(matches, machine)
+                        } else if let id = review.mappedID(for: machine.id) {
+                            if let item = review.original.equipment.first(where: { $0.id == id }) {
+                                if item.availableLoads != (machine.availableLoads ?? []) || item.unit != machine.unit {
+                                    loadComparison([item], machine)
+                                } else {
+                                    Text(verbatim: item.name)
+                                }
+                            } else {
+                                Text("Removed locally")
+                            }
+                        } else {
+                            Text("New station")
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Review profile")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        do {
+                            try model.operations.confirm(review, choices: choices, replaceInventories: inventories)
+                            try model.refresh()
+                            dismiss()
+                        } catch { failed = true }
+                    }
+                    .disabled(!review.candidates.keys.allSatisfy { choices[$0] != nil })
+                }
+            }
+            .alert("Could not apply profile. Review the latest data and try again.", isPresented: $failed) {
+                Button("OK") {
+                    try? model.refresh()
+                    dismiss()
+                }
+            }
+        }
+    }
+
+    private func loadComparison(_ matches: [EquipmentDescription], _ machine: GymCatalogProfile.Machine) -> some View {
+        ForEach(matches) { item in
+            VStack(alignment: .leading) {
+                Text(verbatim: item.name)
+                weights(
+                    item.availableLoads.map { InventoryWeight($0, item.unit) },
+                    (machine.availableLoads ?? []).map { InventoryWeight($0, machine.unit) })
+            }
+        }
+    }
+
+    private func weights(_ local: [InventoryWeight], _ incoming: [InventoryWeight]) -> some View {
+        func describe(_ weights: [InventoryWeight]) -> String {
+            weights.isEmpty
+                ? "—" : weights.map { "\($0.amount.formatted()) \($0.unit.rawValue)" }.joined(separator: ", ")
+        }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Local: \(describe(local))")
+            Text("Profile: \(describe(incoming))")
+        }.font(.footnote).foregroundStyle(.secondary)
     }
 }

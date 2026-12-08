@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import TrainingApplication
 import TrainingDomain
 
 private typealias Gym = TrainingSchemaV1.Gym
@@ -11,6 +12,15 @@ public struct GymProfile: Identifiable, Sendable {
     public let name: String
     public let inventory: GymInventory
     public let equipment: [EquipmentDescription]
+    public let catalogLink: GymCatalogLink?
+
+    public func assignableEquipment(keeping currentID: UUID? = nil) -> [EquipmentDescription] {
+        equipment.filter { $0.id == currentID || catalogLink?.retired.contains($0.id) != true }
+    }
+
+    var snapshot: CatalogGym {
+        CatalogGym(id: id, name: name, inventory: inventory, equipment: equipment, link: catalogLink)
+    }
 
     public var genericEquipment: [EquipmentDescription] { EquipmentDescription.genericOptions(in: id) }
 
@@ -26,6 +36,7 @@ public struct GymProfile: Identifiable, Sendable {
 
     public func assignEquipment(_ id: UUID?, to exercise: inout ExercisePrescription) {
         guard exercise.equipmentID != id else { return }
+        if let id, catalogLink?.retired.contains(id) == true { return }
         let previous = equipment(withID: exercise.equipmentID)
         let replacement = equipment(withID: id)
         exercise.equipmentID = id
@@ -238,7 +249,9 @@ func gymProfile(withID id: UUID, in context: ModelContext) throws -> GymProfile 
 
 private func gymProfile(for gym: Gym, in context: ModelContext) throws -> GymProfile {
     let inventory = try inventoryRecord(for: gym, in: context).inventory
-    return try GymProfile(id: gym.id, name: gym.name, inventory: inventory, equipment: gym.equipment)
+    return try GymProfile(
+        id: gym.id, name: gym.name, inventory: inventory, equipment: gym.equipment,
+        catalogLink: gym.catalogData.map { try JSONDecoder().decode(GymCatalogLink.self, from: $0) })
 }
 
 private func gym(with id: UUID, in context: ModelContext) throws -> Gym {
@@ -290,5 +303,36 @@ private func transferSharedWeights(from item: inout EquipmentDescription, to inv
     if item.kind == .dumbbell || item.kind == .fixedBar {
         merge(item.availableLoads, into: item.kind == .dumbbell ? .dumbbells : .fixedBars)
         item.availableLoads = []
+    }
+}
+
+extension CoordinatedModelStore: GymCatalogStorage {
+    public func catalogGyms() throws -> [CatalogGym] {
+        try gymCatalog().gyms.map(\.snapshot)
+    }
+
+    public func commitCatalogGym(_ updated: CatalogGym, replacing original: CatalogGym?) throws {
+        try withContext { context in
+            let record: Gym
+            if let original {
+                guard original.id == updated.id,
+                    let existing = try availableGyms(in: context).first(where: { $0.id == updated.id }),
+                    try gymProfile(for: existing, in: context).snapshot == original
+                else { throw GymCatalogError.stalePreview }
+                record = existing
+                record.name = updated.name
+                try inventoryRecord(for: record, in: context).data = JSONEncoder().encode(updated.inventory)
+            } else {
+                let gyms = try availableGyms(in: context)
+                guard !gyms.contains(where: { $0.id == updated.id }) else { throw GymCatalogError.stalePreview }
+                record = try Gym(id: updated.id, name: updated.name)
+                context.insert(record)
+                context.insert(try InventoryRecord(gymID: updated.id, inventory: updated.inventory))
+                if gyms.isEmpty { try setActiveGym(updated.id, in: context) }
+            }
+            try record.replaceEquipment(updated.equipment)
+            record.catalogData = try updated.link.map { try JSONEncoder().encode($0) }
+            try context.save()
+        }
     }
 }
