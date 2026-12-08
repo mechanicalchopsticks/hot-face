@@ -1,0 +1,53 @@
+id: default
+name: Default
+version: 1
+inventories:
+  plates:
+    - {amount: 2.5, unit: lb}
+    - {amount: 5, unit: lb}
+    - {amount: 10, unit: lb}
+    - {amount: 25, unit: lb}
+    - {amount: 35, unit: lb}
+    - {amount: 45, unit: lb}
+  dumbbells:
+    - {amount: 2.5, unit: lb}
+    - {amount: 5, unit: lb}
+    - {amount: 10, unit: lb}
+    - {amount: 15, unit: lb}
+    - {amount: 20, unit: lb}
+    - {amount: 25, unit: lb}
+    - {amount: 30, unit: lb}
+    - {amount: 35, unit: lb}
+    - {amount: 40, unit: lb}
+    - {amount: 50, unit: lb}
+    - {amount: 60, unit: lb}
+    - {amount: 70, unit: lb}
+    - {amount: 80, unit: lb}
+    - {amount: 90, unit: lb}
+    - {amount: 100, unit: lb}
+    - {amount: 5, unit: kg}
+    - {amount: 7.5, unit: kg}
+    - {amount: 10, unit: kg}
+    - {amount: 12.5, unit: kg}
+  fixedBars:
+    - {amount: 10, unit: kg}
+    - {amount: 15, unit: kg}
+    - {amount: 20, unit: kg}
+    - {amount: 25, unit: kg}
+    - {amount: 30, unit: kg}
+    - {amount: 35, unit: kg}
+    - {amount: 40, unit: kg}
+    - {amount: 50, unit: kg}
+genericEquipment:
+  - {kind: dumbbell, name: Dumbbells, unit: kg}
+  - {kind: barbell, name: Barbell with plates, unit: lb, baseWeight: 45}
+  - {kind: fixedBar, name: Fixed-weight bars, unit: kg}
+  - {kind: selectorizedMachine, name: Selectorized machine, unit: kg}
+  - {kind: plateLoadedMachine, name: Plate-loaded machine, unit: lb}
+  - {kind: bodyweight, name: Bodyweight, unit: kg}
+  - {kind: band, name: Resistance bands, unit: kg}
+  - {kind: cardio, name: Cardio, unit: kg}
+machines: []
+exercises: []
+photoImport:
+  enabled: false

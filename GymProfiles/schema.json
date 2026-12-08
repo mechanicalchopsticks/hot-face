@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Resolved gym profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "inventories", "genericEquipment", "machines", "exercises", "photoImport"],
+  "properties": {
+    "id": {"$ref": "#/$defs/id"},
+    "name": {"$ref": "#/$defs/text"},
+    "version": {"type": "integer", "minimum": 1},
+    "inventories": {
+      "type": "object",
+      "required": ["plates", "dumbbells", "fixedBars"],
+      "additionalProperties": false,
+      "properties": {
+        "plates": {"$ref": "#/$defs/weights"},
+        "dumbbells": {"$ref": "#/$defs/weights"},
+        "fixedBars": {"$ref": "#/$defs/weights"}
+      }
+    },
+    "genericEquipment": {
+      "type": "array", "items": {"$ref": "#/$defs/generic"}, "minItems": 8, "maxItems": 8
+    },
+    "machines": {"type": "array", "items": {"$ref": "#/$defs/machine"}},
+    "exercises": {"type": "array", "items": {"$ref": "#/$defs/exercise"}},
+    "photoImport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "stationColumn": {"$ref": "#/$defs/text"},
+        "dayLegend": {"const": "perSheet"},
+        "sets": {"const": "settingsWithPrintedOverride"},
+        "rests": {"const": "settings"},
+        "loads": {"const": "performedHistory"},
+        "unassignedAbdominals": {"const": "confirmDayOne"}
+      },
+      "if": {"properties": {"enabled": {"const": true}}},
+      "then": {"required": ["stationColumn", "dayLegend", "sets", "rests", "loads"]},
+      "else": {"maxProperties": 1}
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "text": {"type": "string", "pattern": "^\\S(.*\\S)?$"},
+    "unit": {"enum": ["kg", "lb"]},
+    "kind": {"enum": ["dumbbell", "barbell", "fixedBar", "selectorizedMachine", "plateLoadedMachine", "bodyweight", "band", "cardio"]},
+    "weights": {
+      "type": "array", "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["amount", "unit"],
+        "properties": {"amount": {"type": "number", "exclusiveMinimum": 0}, "unit": {"$ref": "#/$defs/unit"}}
+      }
+    },
+    "generic": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "name", "unit"],
+      "properties": {
+        "kind": {"$ref": "#/$defs/kind"}, "name": {"$ref": "#/$defs/text"},
+        "unit": {"$ref": "#/$defs/unit"}, "baseWeight": {"type": "number", "minimum": 0}
+      }
+    },
+    "machine": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "station", "kind", "unit"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/text"},
+        "station": {"$ref": "#/$defs/text"}, "kind": {"$ref": "#/$defs/kind"},
+        "unit": {"$ref": "#/$defs/unit"}, "inventory": {"$ref": "#/$defs/text"},
+        "baseWeight": {"type": "number", "minimum": 0},
+        "maximumAddedWeightPerSide": {"type": "number", "exclusiveMinimum": 0},
+        "availableLoads": {"type": "array", "uniqueItems": true, "items": {"type": "number", "exclusiveMinimum": 0}}
+      }
+    },
+    "strings": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "exercise": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "name": {"$ref": "#/$defs/text"},
+        "aliases": {"$ref": "#/$defs/strings"}, "variants": {"$ref": "#/$defs/strings"},
+        "machines": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "equipmentTypes": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/kind"}}
+      }
+    }
+  }
+}

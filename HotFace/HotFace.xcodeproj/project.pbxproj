@@ -302,6 +302,7 @@
 				000000000000000000000011 /* Sources */,
 				000000000000000000000064 /* Frameworks */,
 				000000000000000000000028 /* Resources */,
+				00000000000000000000DA05 /* Compile gym profiles */,
 				000000000000000000000016 /* Embed App Extension */,
 			);
 			buildRules = (
@@ -432,6 +433,21 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		00000000000000000000DA05 /* Compile gym profiles */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/../GymProfiles",);
+			name = "Compile gym profiles";
+			outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GymProfiles.json",);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\ncd \"$SRCROOT/../GymProfiles\"\nif [ ! -x .build/venv/bin/python ]; then\n    echo \"error: Set up the gym profile compiler as described in GymProfiles/README.md\" >&2\n    exit 1\nfi\n.build/venv/bin/python -B validate.py --output \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		000000000000000000000011 /* Sources */ = {
