@@ -2,6 +2,7 @@ import ActivityKit
 import AppIntents
 import Foundation
 import TrainingAdapters
+import TrainingApplication
 import TrainingDomain
 import TrainingRepositories
 import UserNotifications

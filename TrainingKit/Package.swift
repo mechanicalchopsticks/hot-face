@@ -9,20 +9,24 @@ let package = Package(
         .library(
             name: "TrainingKit",
             targets: [
-                "TrainingDomain", "TrainingRepositories", "TrainingAdapters", "TrainingInterface",
+                "TrainingDomain", "TrainingApplication", "TrainingRepositories", "TrainingAdapters",
+                "TrainingInterface",
             ])
     ],
     targets: [
         .target(name: "TrainingDomain"),
-        .target(name: "TrainingRepositories", dependencies: ["TrainingDomain"]),
+        .target(name: "TrainingApplication", dependencies: ["TrainingDomain"]),
+        .target(name: "TrainingRepositories", dependencies: ["TrainingDomain", "TrainingApplication"]),
         .target(name: "TrainingAdapters", dependencies: ["TrainingDomain"]),
         .target(
             name: "TrainingInterface", dependencies: ["TrainingDomain"],
             resources: [.process("Localizable.xcstrings")]),
         .testTarget(name: "TrainingInterfaceTests", dependencies: ["TrainingInterface", "TrainingDomain"]),
+        .testTarget(name: "TrainingApplicationTests", dependencies: ["TrainingApplication", "TrainingDomain"]),
         .testTarget(name: "TrainingDomainTests", dependencies: ["TrainingDomain"]),
         .testTarget(
-            name: "TrainingRepositoryTests", dependencies: ["TrainingRepositories", "TrainingDomain"],
+            name: "TrainingRepositoryTests",
+            dependencies: ["TrainingRepositories", "TrainingApplication", "TrainingDomain"],
             resources: [.copy("Fixtures")]),
     ]
 )

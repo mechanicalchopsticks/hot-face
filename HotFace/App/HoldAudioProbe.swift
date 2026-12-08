@@ -2,8 +2,8 @@ import AVFAudio
 import AlarmKit
 import OSLog
 import SwiftUI
+import TrainingApplication
 import TrainingInterface
-import TrainingRepositories
 import UserNotifications
 
 extension HoldCue {

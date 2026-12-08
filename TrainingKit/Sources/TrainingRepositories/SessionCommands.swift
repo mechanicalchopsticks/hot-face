@@ -1,24 +1,12 @@
 import Foundation
 import SwiftData
+import TrainingApplication
 import TrainingDomain
 
 private typealias V1 = TrainingSchemaV1
 private typealias Receipt = TrainingSchemaV1.CommandReceipt
 
-public enum SessionCommandResult: Equatable, Sendable {
-    case applied, alreadyApplied
-}
-
-public enum SessionCommandError: Error, Equatable {
-    case conflictingIdentifier, sessionAlreadyOpen, sessionNotFound, sessionClosed
-    case missingRoutine, missingGym, missingCycle, dayUnavailable
-    case unknownExercise, skippedExercise, invalidSetNumber, conflictingSet
-    case exerciseNotStarted, conflictingRating, missingEquipment
-    case invalidTimerTransition
-    case restUnavailable
-}
-
-extension CoordinatedModelStore {
+extension CoordinatedModelStore: SessionCommandApplying {
     /// The receipt and all effects share one save inside the app/extension write lock.
     public func apply(_ command: SessionCommand, clock: any WorkoutClock) throws -> SessionCommandResult {
         try withContext { context in
@@ -56,14 +44,19 @@ struct SessionWriter {
             FetchDescriptor<V1.PerformedSet>(
                 predicate: #Predicate { $0.sessionID == sessionID },
                 sortBy: [SortDescriptor(\.performedAt, order: .reverse)]))
-        let lastExerciseRated =
-            try sets.first.map { set in
-                let id = set.exerciseID
-                let ratings = FetchDescriptor<V1.Rating>(
-                    predicate: #Predicate { $0.sessionID == sessionID && $0.exerciseID == id })
-                return try context.fetchCount(ratings) > 0
-            } ?? false
-        return try OpenWorkout(session: session, performed: sets, lastExerciseRated: lastExerciseRated, at: date)
+        let prescription = try session.prescription
+        let last = try sets.first.map { set in
+            let id = set.exerciseID
+            let ratings = FetchDescriptor<V1.Rating>(
+                predicate: #Predicate { $0.sessionID == sessionID && $0.exerciseID == id })
+            return OpenWorkout.LastSet(
+                id: set.id, exerciseID: id, number: set.number, performedAt: set.performedAt,
+                performance: Result { try set.performance }, exerciseRated: try context.fetchCount(ratings) > 0)
+        }
+        let numbers = Dictionary(grouping: sets, by: \.exerciseID).mapValues { Set($0.map(\.number)) }
+        return try OpenWorkout(
+            id: session.id, prescription: prescription,
+            skipped: Set(session.skippedExerciseIDs), performedNumbers: numbers, last: last, at: date)
     }
 
     func perform(_ action: SessionCommand.Action, at date: Date) throws -> SessionCommandResult {

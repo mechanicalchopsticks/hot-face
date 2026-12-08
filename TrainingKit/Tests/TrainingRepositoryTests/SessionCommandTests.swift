@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+import TrainingApplication
 import TrainingDomain
 import TrainingRepositories
 
@@ -855,6 +856,22 @@ struct SessionCommandTests {
         #expect(try f.store.workoutSummary(id: summary.id).exercises[0].effort == .hard)
         #expect(summary.finishedAt == FixedClock(213).now)
         #expect(summary.exercises[0].sets.map(\.performance.segments) == [[.seconds(7)], [.seconds(20)]])
+    }
+
+    @Test func workoutContractsRecoverOneSetAfterReplay() throws {
+        let f = try Fixture()
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        let writer: any SessionCommandApplying = f.store
+        #expect(try writer.apply(f.start, clock: FixedClock(0)) == .applied)
+        let command = f.complete(1)
+        #expect(try writer.apply(command, clock: FixedClock(10)) == .applied)
+        let reopened: any SessionCommandApplying = CoordinatedModelStore(trainingDirectory: f.directory)
+        #expect(try reopened.apply(command, clock: FixedClock(11)) == .alreadyApplied)
+        let reader: any OpenWorkoutReading = CoordinatedModelStore(trainingDirectory: f.directory)
+        let restored = try #require(try reader.openWorkout(clock: FixedClock(12)))
+        #expect(restored.id == f.sessionID)
+        #expect(restored.completedSetCount(for: f.exercise.id) == 1)
+        #expect(restored.nextSet?.number == 2)
     }
 
     @Test func nextDayRecoveryOffersTheOriginalSetOrPartialClosure() throws {

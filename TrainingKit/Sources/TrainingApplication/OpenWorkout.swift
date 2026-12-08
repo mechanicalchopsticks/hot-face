@@ -1,9 +1,8 @@
 import Foundation
-import SwiftData
 import TrainingDomain
 
 extension ExercisePrescription {
-    var executionBlockID: UUID { supersetID ?? id }
+    package var executionBlockID: UUID { supersetID ?? id }
 }
 
 public struct WorkoutTimingCue: Equatable, Sendable {
@@ -116,8 +115,8 @@ public struct OpenWorkout: Identifiable, Sendable {
 
     public let skippedExerciseIDs: Set<UUID>
     public let pendingExercises: [ExercisePrescription]
-    let lastPerformedSetID: UUID?
-    let eligibleBlockIDs: [UUID]
+    package let lastPerformedSetID: UUID?
+    package let eligibleBlockIDs: [UUID]
     public var postponeAction: SessionCommand.Action? {
         guard let rest = activeRest(at: reconciledAt), rest.betweenExercises,
             eligibleBlockIDs.count > 1, let nextSet
@@ -204,21 +203,38 @@ public struct OpenWorkout: Identifiable, Sendable {
             after: set.exercise, completedSet: set.number, before: followingSet.exercise, nextSet: followingSet.number)
     }
 
-    init(
-        session: TrainingSchemaV1.Session, performed: [TrainingSchemaV1.PerformedSet], lastExerciseRated: Bool,
-        at date: Date
+    package struct LastSet: Sendable {
+        package let id: UUID
+        package let exerciseID: UUID
+        package let number: Int
+        package let performedAt: Date
+        package let performance: Result<SetPerformance, any Error>
+        package let exerciseRated: Bool
+
+        package init(
+            id: UUID, exerciseID: UUID, number: Int, performedAt: Date, performance: Result<SetPerformance, any Error>,
+            exerciseRated: Bool
+        ) {
+            self.id = id
+            self.exerciseID = exerciseID
+            self.number = number
+            self.performedAt = performedAt
+            self.performance = performance
+            self.exerciseRated = exerciseRated
+        }
+    }
+
+    package init(
+        id: UUID, prescription: SessionPrescription, skipped: Set<UUID>,
+        performedNumbers: [UUID: Set<Int>], last: LastSet?, at date: Date
     ) throws {
         reconciledAt = date
-        id = session.id
-        let prescription = try session.prescription
+        self.id = id
         self.prescription = prescription
-
-        let byExercise = Dictionary(grouping: performed, by: \.exerciseID)
-        performedNumbers = byExercise.mapValues { Set($0.map(\.number)) }
-        let skipped = Set(session.skippedExerciseIDs)
+        self.performedNumbers = performedNumbers
         skippedExerciseIDs = skipped
-        let lastExercise = prescription.day.exercises.first { $0.id == performed.first?.exerciseID }
-        lastPerformedSetID = performed.first?.id
+        let lastExercise = prescription.day.exercises.first { $0.id == last?.exerciseID }
+        lastPerformedSetID = last?.id
         // Keep the choice through expiry and all sets of the chosen block, including its superset rounds.
         let selection = prescription.restSelection
         let preferredBlock: UUID? =
@@ -264,7 +280,7 @@ public struct OpenWorkout: Identifiable, Sendable {
         followingSet = candidates.dropFirst().first?.set
 
         // The set's saved timestamp is the start of rest, including when a completion is retried.
-        if let pending, let last = performed.first,
+        if let pending, let last,
             let exercise = lastExercise
         {
             let sameSuperset = exercise.supersetID != nil && exercise.supersetID == pending.exercise.supersetID
@@ -281,7 +297,8 @@ public struct OpenWorkout: Identifiable, Sendable {
                 after: exercise, completedSet: last.number, before: pending.exercise, nextSet: pending.number)
             let override = prescription.restOverride
             let deadline = override?.setID == last.id ? override?.endsAt : nil
-            let performance = try last.performance
+            // Only a rest projection requires the previous performance to decode successfully.
+            let performance = try last.performance.get()
             let original = prescription.restPrescription
             let segments = original?.setID == last.id ? original?.segments : exercise.segments
             let prescribedSegments = segments?.count == performance.segments.count ? segments : nil
@@ -289,7 +306,7 @@ public struct OpenWorkout: Identifiable, Sendable {
             let betweenExercises = browsing || (!sameSuperset && pending.exercise.id != last.exerciseID)
             let wantsFeedback =
                 betweenExercises && performedNumbers[exercise.id]?.count == exercise.sets
-                && !lastExerciseRated && prescription.acknowledgedRestID != last.id
+                && !last.exerciseRated && prescription.acknowledgedRestID != last.id
             rest =
                 seconds > 0 || browsing
                 ? Rest(
@@ -303,37 +320,6 @@ public struct OpenWorkout: Identifiable, Sendable {
         } else {
             transition = nil
             rest = nil
-        }
-    }
-}
-
-extension CoordinatedModelStore {
-    public func previousAdjustment(for exerciseID: UUID, in routineID: UUID) throws -> ExercisePrescription? {
-        try withContext { context in
-            let sessions = FetchDescriptor<TrainingSchemaV1.Session>(
-                predicate: #Predicate { $0.finishedAt != nil }, sortBy: [SortDescriptor(\.finishedAt, order: .reverse)])
-            for session in try context.fetch(sessions) {
-                let plan = try session.prescription
-                if plan.routineID == routineID, plan.temporaryExerciseIDs?.contains(exerciseID) == true,
-                    let exercise = plan.day.exercises.first(where: { $0.id == exerciseID })
-                {
-                    return exercise
-                }
-            }
-            return nil
-        }
-    }
-
-    public func openWorkout(clock: (any WorkoutClock)? = nil) throws -> OpenWorkout? {
-        try withContext { context in
-            var sessions = FetchDescriptor<TrainingSchemaV1.Session>(predicate: #Predicate { $0.finishedAt == nil })
-            sessions.fetchLimit = 1
-            guard let session = try context.fetch(sessions).first else { return nil }
-            let writer = SessionWriter(context: context, sessionID: session.id)
-            let date = clock?.now ?? .now
-            try writer.reconcileTimer(in: session, at: date)
-            guard session.finishedAt == nil else { return nil }
-            return try writer.workout(session, at: date)
         }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
 import TrainingRepositories

@@ -1,5 +1,6 @@
 import SwiftUI
 import TrainingAdapters
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
 import TrainingRepositories
