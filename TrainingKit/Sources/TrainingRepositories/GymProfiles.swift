@@ -3,8 +3,8 @@ import SwiftData
 import TrainingDomain
 
 private typealias Gym = TrainingSchemaV1.Gym
-private typealias InventoryRecord = TrainingSchemaV4.InventoryRecord
-private typealias GymSelection = TrainingSchemaV3.GymSelection
+private typealias InventoryRecord = TrainingSchemaV1.InventoryRecord
+private typealias GymSelection = TrainingSchemaV1.GymSelection
 
 public struct GymProfile: Identifiable, Sendable {
     public let id: UUID
@@ -82,12 +82,12 @@ public struct GymCatalog: Sendable {
 }
 
 public enum GymProfileError: Error, Equatable {
-    case missingGym, emptyName, invalidLoads, invalidReplacement, missingEquipment
+    case missingGym, missingInventory, emptyName, invalidLoads, invalidReplacement, missingEquipment
 }
 
 extension CoordinatedModelStore {
     public func gymCatalog() throws -> GymCatalog {
-        try updateGymCatalog { _ in }
+        try withContext(readGymCatalog)
     }
 
     public func createGym(name: String) throws -> GymCatalog {
@@ -146,7 +146,7 @@ extension CoordinatedModelStore {
             for routine in try unarchivedRoutines(in: context) where routine.gymID == gymID {
                 routine.isArchived = true
             }
-            context.insert(TrainingSchemaV5.RetiredGym(gymID: gymID))
+            context.insert(TrainingSchemaV1.RetiredGym(gymID: gymID))
         }
     }
 
@@ -223,7 +223,7 @@ private func requireClosedSession(inGym gymID: UUID, context: ModelContext) thro
 }
 
 private func availableGyms(in context: ModelContext) throws -> [Gym] {
-    let retired = Set(try context.fetch(FetchDescriptor<TrainingSchemaV5.RetiredGym>()).map(\.gymID))
+    let retired = Set(try context.fetch(FetchDescriptor<TrainingSchemaV1.RetiredGym>()).map(\.gymID))
     return try context.fetch(FetchDescriptor<Gym>()).filter { !retired.contains($0.id) }
 }
 
@@ -271,21 +271,10 @@ private func validatedName(_ name: String) throws -> String {
     return name
 }
 
-// A missing row identifies a pre-V4 gym. Insert the row and transfer its legacy
-// entries under the same store lock and save, even when all three lists are empty.
 private func inventoryRecord(for gym: Gym, in context: ModelContext) throws -> InventoryRecord {
     let id = gym.id
     let request = FetchDescriptor<InventoryRecord>(predicate: #Predicate { $0.gymID == id })
-    if let record = try context.fetch(request).first { return record }
-
-    var inventory = GymInventory()
-    var equipment = try gym.equipment
-    for index in equipment.indices {
-        transferSharedWeights(from: &equipment[index], to: &inventory)
-    }
-    try gym.replaceEquipment(equipment)
-    let record = try InventoryRecord(gymID: id, inventory: inventory)
-    context.insert(record)
+    guard let record = try context.fetch(request).first else { throw GymProfileError.missingInventory }
     return record
 }
 

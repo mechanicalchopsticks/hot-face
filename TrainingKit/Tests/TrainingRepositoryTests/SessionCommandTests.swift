@@ -28,18 +28,14 @@ private struct Fixture {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let day = RoutineDay(name: "A", exercises: [exercise] + following)
-        // Seed a real V1 store, as it would exist before installing the command-capable repository.
-        let oldStore = CoordinatedModelStore(
-            schema: Schema(versionedSchema: V1.self),
-            storeURL: directory.appendingPathComponent("training.store"),
-            lockURL: directory.appendingPathComponent("training.lock"))
+        let store = CoordinatedModelStore(trainingDirectory: directory)
+        _ = try store.createGym(name: "Gym")
         let sessionID = self.sessionID
         let performance = self.performance
-        let action = try oldStore.withContext { context in
-            let gym = try V1.Gym(name: "Gym")
+        let action = try store.withContext { context in
+            let gym = try #require(context.fetch(FetchDescriptor<V1.Gym>()).first)
             let routine = try V1.Routine(gymID: gym.id, plan: RoutinePlan(name: "Plan", days: [day]))
             let cycle = V1.Cycle(routineID: routine.id, orderedDayIDs: [day.id])
-            context.insert(gym)
             context.insert(routine)
             context.insert(cycle)
             if withExistingSet {
@@ -945,13 +941,12 @@ struct SessionCommandTests {
         let day = RoutineDay(name: "A", exercises: [curl, plank, press])
         let plan = RoutinePlan(name: "Plan", days: [day])
 
-        let (gymID, routineID) = try reopen().withContext { context in
-            let gym = try V1.Gym(name: "Gym")
-            let routine = try V1.Routine(gymID: gym.id, plan: plan)
-            context.insert(gym)
+        let gymID = try #require(try reopen().createGym(name: "Gym").activeGymID)
+        let routineID = try reopen().withContext { context in
+            let routine = try V1.Routine(gymID: gymID, plan: plan)
             context.insert(routine)
             try context.save()
-            return (gym.id, routine.id)
+            return routine.id
         }
 
         let sessionID = UUID()
@@ -987,40 +982,26 @@ struct SessionCommandTests {
         }
     }
 
-    @Test func replaysAStoredV2ReceiptAfterSessionClosure() throws {
-        // Captured once from the V2 writer after starting, completing one set, and finishing.
-        // A closed session accepts this set command only if its original receipt is readable.
-        let fixture = try #require(
-            Bundle.module.url(
-                forResource: "closed-session-v2", withExtension: "store",
-                subdirectory: "Fixtures"))
-        let files = FileManager.default
-        let directory = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try files.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? files.removeItem(at: directory) }
-        try files.copyItem(at: fixture, to: directory.appendingPathComponent("training.store"))
+    @Test func replaysAStoredReceiptAfterSessionClosure() throws {
+        let f = try Fixture()
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        let command = f.complete(1)
+        _ = try f.store.apply(f.start, clock: FixedClock(10))
+        #expect(try f.store.apply(command, clock: FixedClock(20)) == .applied)
+        _ = try f.store.apply(f.command(.finish), clock: FixedClock(30))
 
-        let exerciseID = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000001"))
-        let sessionID = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000002"))
-        let commandID = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000003"))
-        let load = ExerciseLoad(amount: 12.5, unit: .kg, representation: .perImplement, implementCount: 1)
-        let actual = SetPerformance(segments: [.repetitions(8)], load: load, perSide: true)
-        let action = SessionCommand.Action.completeSet(exerciseID: exerciseID, number: 1, performance: actual)
-        let command = SessionCommand(id: commandID, sessionID: sessionID, action: action)
-
-        let store = CoordinatedModelStore(trainingDirectory: directory)
-        #expect(try store.apply(command, clock: FixedClock(86400)) == .alreadyApplied)
-        let history = try store.workoutHistory()
-        #expect(history.sessions.map(\.id) == [sessionID])
-        #expect(history.sessions.first?.exercises.first?.sets.first?.performance == actual)
-        try store.withContext { context in
+        // A closed session can accept this retry only through the original receipt.
+        let reopened = CoordinatedModelStore(trainingDirectory: f.directory)
+        #expect(try reopened.apply(command, clock: FixedClock(86400)) == .alreadyApplied)
+        let history = try reopened.workoutHistory()
+        #expect(history.sessions.map(\.id) == [f.sessionID])
+        #expect(history.sessions.first?.exercises.first?.sets.first?.performance == f.performance)
+        try reopened.withContext { context in
             let session = try #require(context.fetch(FetchDescriptor<V1.Session>()).first)
-            #expect(session.id == sessionID && session.finishedAt == FixedClock(1000).now)
+            #expect(session.finishedAt == FixedClock(30).now)
             let sets = try context.fetch(FetchDescriptor<V1.PerformedSet>())
             #expect(sets.count == 1)
-            let set = try #require(sets.first)
-            #expect(try set.performance == actual)
-            #expect(set.performedAt == FixedClock(1000).now)
+            #expect(sets.first?.performedAt == FixedClock(20).now)
         }
     }
 
@@ -1080,7 +1061,7 @@ struct SessionCommandTests {
         }
     }
 
-    @Test func resumesAnOpenV1SessionWithoutCommandReceipts() throws {
+    @Test func resumesAnOpenSessionWithoutCommandReceipts() throws {
         let f = try Fixture(withExistingSet: true)
         defer { try? FileManager.default.removeItem(at: f.directory) }
         #expect(try f.store.apply(f.start, clock: FixedClock(100)) == .alreadyApplied)

@@ -180,16 +180,10 @@ struct GymProfileTests {
         }
     }
 
-    @Test func opensFrozenV2CatalogAndDecodesEquipmentWrittenBeforeStationsExisted() throws {
+    @Test func decodesEquipmentWrittenBeforeStationsExisted() throws {
         try withTemporaryDirectory { directory in
-            let oldStore = try fixture("closed-session-v2", extension: "store")
-            try FileManager.default.copyItem(at: oldStore, to: directory.appendingPathComponent("training.store"))
             let store = CoordinatedModelStore(trainingDirectory: directory)
-            let catalog = try store.gymCatalog()
-            let gym = try #require(catalog.gyms.first)
-            #expect(gym.name == "Fixture gym")
-            #expect(catalog.activeGymID == nil)
-
+            let gym = try #require(try store.createGym(name: "Gym").gyms.first)
             let oldEquipment = try Data(contentsOf: fixture("equipment-v2", extension: "json"))
             let inventory = try JSONDecoder().decode([EquipmentDescription].self, from: oldEquipment)
             let barbell = try #require(inventory.first)
@@ -197,7 +191,6 @@ struct GymProfileTests {
             #expect(barbell.kind == .barbell && barbell.unit == .kg)
             #expect(barbell.availableLoads == [0, 12.5] && barbell.baseWeight == 20)
             #expect(barbell.plates == [PlateInventory(weight: 2.5, count: 4)])
-            #expect(try store.selectGym(gym.id).activeGymID == gym.id)
             let updated = try #require(store.saveEquipment(barbell, in: gym.id).gyms.first)
             var migrated = barbell
             migrated.plates = []
@@ -206,37 +199,36 @@ struct GymProfileTests {
         }
     }
 
-    @Test func migratesFrozenV3InventoriesWithoutRewritingHistory() throws {
+    @Test func historicalSnapshotKeepsOriginalEquipmentWithoutInventoryMigration() throws {
         try withTemporaryDirectory { directory in
             try FileManager.default.copyItem(
                 at: fixture("shared-equipment-v3", extension: "store"),
                 to: directory.appendingPathComponent("training.store"))
-            func reopen() -> CoordinatedModelStore { CoordinatedModelStore(trainingDirectory: directory) }
-            let catalog = try reopen().gymCatalog()
-            let gym = try #require(catalog.gyms.first)
-            #expect(catalog.activeGymID == gym.id)
-            #expect(gym.genericEquipment.map(\.kind) == EquipmentDescription.Kind.allCases)
-            #expect(Set(gym.genericEquipment.map(\.id)).isDisjoint(with: gym.equipment.map(\.id)))
-            #expect(gym.inventory.plates == [.init(5, .lb), .init(10, .lb)])
-            #expect(gym.inventory.dumbbells == [.init(10, .lb), .init(10, .kg)])
-            #expect(gym.inventory.fixedBars == [.init(10, .kg)])
-            let bar = try #require(gym.equipment.first { $0.kind == .barbell })
-            let saved = try #require(try reopen().activeRoutine())
-            #expect(saved.plan.days.first?.exercises.first?.equipmentID == bar.id)
-            #expect(bar.baseWeight == 35 && bar.availableLoads == [30] && bar.plates.isEmpty)
-            #expect(gym.equipment.first { $0.kind == .plateLoadedMachine }?.baseWeight == 12.5)
-            _ = try reopen().saveInventory([], for: .plates, in: gym.id)
-            let reopened = try #require(reopen().gymCatalog().gyms.first)
-            #expect(reopened.inventory.plates == [])
-            #expect(reopened.genericEquipment == gym.genericEquipment)
-            try reopen().withContext { context in
-                let session = try #require(context.fetch(FetchDescriptor<TrainingSchemaV1.Session>()).first)
-                let snapshot = try session.prescription
-                #expect(session.finishedAt != nil && snapshot.gymID == gym.id)
-                #expect(snapshot.day.exercises.first?.equipmentID == bar.id)
-                let original = try #require(snapshot.equipment.first)
-                #expect(original.id == bar.id && original.baseWeight == 35)
-                #expect(original.plates == [.init(weight: 5, count: 4), .init(weight: 10, count: 2)])
+            let store = CoordinatedModelStore(trainingDirectory: directory)
+            let routine = try #require(try store.activeRoutine())
+            let snapshot = try #require(try store.workoutHistory().sessions.first?.snapshot)
+            let bar = try #require(snapshot.equipment.first)
+            #expect(snapshot.gymID == routine.gymID)
+            #expect(routine.plan.days.first?.exercises.first?.equipmentID == bar.id)
+            #expect(snapshot.day.exercises.first?.equipmentID == bar.id)
+            #expect(bar.baseWeight == 35)
+            #expect(bar.plates == [.init(weight: 5, count: 4), .init(weight: 10, count: 2)])
+        }
+    }
+
+    @Test func missingInventoryDoesNotRewriteEquipmentOnRead() throws {
+        try withTemporaryDirectory { directory in
+            let store = CoordinatedModelStore(trainingDirectory: directory)
+            var bar = EquipmentDescription(name: "Bar", kind: .barbell, unit: .kg)
+            bar.plates = [.init(weight: 5, count: 4)]
+            try store.withContext { context in
+                context.insert(try TrainingSchemaV1.Gym(name: "Incomplete", equipment: [bar]))
+                try context.save()
+            }
+            #expect(throws: GymProfileError.missingInventory) { try store.gymCatalog() }
+            try store.withContext { context in
+                let gym = try #require(context.fetch(FetchDescriptor<TrainingSchemaV1.Gym>()).first)
+                #expect(try gym.equipment == [bar])
             }
         }
     }
@@ -252,10 +244,14 @@ struct GymProfileTests {
                 } + [5, 7.5, 10, 12.5].map { InventoryWeight($0, .kg) })
             #expect(first.inventory.fixedBars == [10, 15, 20, 25, 30, 35, 40, 50].map { InventoryWeight($0, .kg) })
             _ = try store.createGym(name: "B")
+            _ = try store.saveInventory([], for: .plates, in: first.id)
             _ = try store.saveInventory([.init(22.5, .lb), .init(10, .kg)], for: .dumbbells, in: first.id)
             let catalog = try CoordinatedModelStore(trainingDirectory: directory).gymCatalog()
             #expect(
                 catalog.gyms.first { $0.id == first.id }?.inventory.dumbbells == [.init(22.5, .lb), .init(10, .kg)])
+            let reopened = try #require(catalog.gyms.first { $0.id == first.id })
+            #expect(reopened.inventory.plates.isEmpty)
+            #expect(reopened.genericEquipment == first.genericEquipment)
             #expect(catalog.gyms.first { $0.id != first.id }?.inventory == first.inventory)
         }
     }

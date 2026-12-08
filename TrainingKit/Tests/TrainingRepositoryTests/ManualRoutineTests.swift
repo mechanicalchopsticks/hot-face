@@ -274,8 +274,8 @@ struct ManualRoutineTests {
             Bundle.module.url(forResource: "shared-equipment-v3", withExtension: "store", subdirectory: "Fixtures"))
         try FileManager.default.copyItem(at: fixture, to: directory.appendingPathComponent("training.store"))
         func reopen() -> CoordinatedModelStore { CoordinatedModelStore(trainingDirectory: directory) }
-        let gymID = try #require(reopen().gymCatalog().activeGymID)
-        var routine = try #require(reopen().editableRoutines(in: gymID).first)
+        var routine = try #require(try reopen().activeRoutine())
+        let gymID = routine.gymID
         #expect(routine.plan.defaultSets == 1)
         #expect(routine.plan.days[0].exercises[0].sets == 1)
         routine.plan.defaultSets = 4

@@ -6,6 +6,13 @@ public struct CoordinatedModelStore {
     private let storeURL: URL
     private let lockURL: URL
 
+    public init(trainingDirectory: URL) {
+        self.init(
+            schema: Schema(versionedSchema: TrainingSchemaV1.self),
+            storeURL: trainingDirectory.appendingPathComponent("training.store"),
+            lockURL: trainingDirectory.appendingPathComponent("training.lock"))
+    }
+
     public init(model: any PersistentModel.Type, storeURL: URL, lockURL: URL) {
         self.init(schema: Schema([model]), storeURL: storeURL, lockURL: lockURL)
     }

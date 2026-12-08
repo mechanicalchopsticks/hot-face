@@ -3,7 +3,7 @@ import SwiftData
 import TrainingDomain
 
 private typealias V1 = TrainingSchemaV1
-private typealias Receipt = TrainingSchemaV2.CommandReceipt
+private typealias Receipt = TrainingSchemaV1.CommandReceipt
 
 public enum SessionCommandResult: Equatable, Sendable {
     case applied, alreadyApplied
