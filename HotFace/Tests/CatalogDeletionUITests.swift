@@ -161,3 +161,34 @@ final class CatalogDeletionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[label("Active gym", "Gimnasio activo")].exists)
     }
 }
+
+@MainActor
+final class GymProfileUITests: XCTestCase {
+    func testBundledGymCanBeUnlinkedAndReviewedWithoutChangingItsIdentity() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["HOTFACE_UI_TEST_STORE_ID"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+
+        func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+            let button = app.buttons.matching(
+                NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label + ",")
+            ).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8), app.debugDescription, file: file, line: line)
+            button.tap()
+        }
+        tap("Settings")
+        tap("Add gym")
+        tap("Gym profile")
+        tap("Power House Zaragoza")
+        tap("Save")
+        tap("Power House Zaragoza")
+        tap("Unlink profile")
+        tap("Link to Power House Zaragoza")
+        tap("Cancel")
+        tap("Link to Power House Zaragoza")
+        tap("Apply")
+        XCTAssertTrue(app.buttons["Unlink profile"].waitForExistence(timeout: 5))
+    }
+}

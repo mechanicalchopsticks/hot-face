@@ -95,9 +95,10 @@ struct ExerciseEditor: View {
                     Section("Generic equipment") {
                         ForEach(gym.genericEquipment) { Text($0.kind.title).tag(Optional($0.id)) }
                     }
-                    if !gym.equipment.isEmpty {
+                    let choices = gym.assignableEquipment(keeping: exercise.equipmentID)
+                    if !choices.isEmpty {
                         Section("Specific equipment") {
-                            ForEach(gym.equipment) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+                            ForEach(choices) { Text(verbatim: $0.name).tag(Optional($0.id)) }
                         }
                     }
                 } label: {

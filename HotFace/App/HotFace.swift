@@ -20,7 +20,11 @@ struct HotFace: App {
                             SessionActivityController.shared.refresh()
                         }
                     }
-                    .task { await StorageTrialRunner.runIfRequested() }
+                    .task {
+                        // A catalog update failure must leave offline training available. Settings retries it.
+                        try? dependencies.gymCatalog.updateLinkedGyms()
+                        await StorageTrialRunner.runIfRequested()
+                    }
             }
         }
     }

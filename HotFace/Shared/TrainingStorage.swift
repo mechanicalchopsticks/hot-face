@@ -32,8 +32,18 @@ struct TrainingDependencies {
     let clock: any WorkoutClock
     let openStore: () throws -> CoordinatedModelStore
 
+    let gymCatalog: GymCatalogOperations
+
     static func live() -> Self {
-        Self(clock: SystemWorkoutClock(), openStore: TrainingStorage.storeFactory().open)
+        let factory = TrainingStorage.storeFactory()
+        let catalog = GymCatalogOperations(
+            lookup: {
+                guard let url = Bundle.main.url(forResource: "GymProfiles", withExtension: "json") else {
+                    throw CocoaError(.fileNoSuchFile)
+                }
+                return try GymCatalogProfile.decodeProfiles(from: Data(contentsOf: url))
+            }, open: { try factory.open() })
+        return Self(clock: SystemWorkoutClock(), openStore: factory.open, gymCatalog: catalog)
     }
 
     var openWorkout: OpenWorkoutQuery {

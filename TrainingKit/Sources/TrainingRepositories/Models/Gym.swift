@@ -8,6 +8,7 @@ extension TrainingSchemaV1 {
         @Attribute(.unique) public private(set) var id: UUID
         public var name: String
         private var equipmentData: Data
+        var catalogData: Data?
 
         public init(id: UUID = UUID(), name: String, equipment: [EquipmentDescription] = []) throws {
             self.id = id

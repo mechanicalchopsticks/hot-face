@@ -1,6 +1,8 @@
 # HotFace
 Gym companion app
 
+Antes de compilar HotFace, [prepara el compilador de perfiles](GymProfiles/README.md) una vez por copia del repositorio.
+
 [Plan de refactorización y continuidad entre sesiones](openspec/refactoring-plan.md)
 
 ## Almacenamiento durante el desarrollo personal
@@ -8,6 +10,12 @@ Gym companion app
 La nueva versión V1 consolida los esquemas anteriores V1–V5. Para probarla, usa una instalación limpia con datos de prueba. No se garantiza la migración de instalaciones anteriores. Si necesitas conservar datos, guarda una copia con la versión que los creó antes de actualizar. Si el almacén no abre, conserva el original y usa esa versión para recuperarlo. La aplicación no debe borrar ni reemplazar datos al fallar.
 
 Consulta el [inventario de datos de prueba](TrainingKit/Tests/TrainingRepositoryTests/Fixtures/README.md).
+
+## Perfiles de gimnasio
+
+En **Ajustes → Añadir gimnasio**, elige **Gimnasio personalizado** o **Power House Zaragoza**. El primer perfil incluye las estaciones 14, 15 y 16 con cargas de 5 a 130 kg en incrementos de 5 kg. Los inventarios compartidos parten de los valores genéricos y se pueden editar.
+
+Si ya tienes un gimnasio, abre su ficha y pulsa **Vincular con Power House Zaragoza**. Revisa las coincidencias de estación y selecciona qué pesos quieres reemplazar. Puedes cancelar antes de aplicar los cambios. **Desvincular perfil** conserva el equipo local y detiene las actualizaciones. La importación de fotos se implementará por separado.
 
 ## Crear la primera rutina con el inventario del gimnasio
 

@@ -27,6 +27,8 @@ Station reuse can associate unrelated machines. Require review for conflicting i
 
 Use the consolidated development schema. Create an independent gym in the current format, close and reopen the store and require explicit linking even when its name matches a profile. Historical development store migration is outside this change. Profile versions remain independent of schema versions. Apply a newer bundled profile to a linked gym, roll back failed merges atomically and retain the last usable catalog.
 
-## Open Questions
+## First release
 
-Confirm the first gym's actual station list, names, load inventories and sheet examples before shipping.
+Power House Zaragoza starts with three selectorized stations confirmed by the owner. Station 14 is knee extension, 15 is seated leg curl and 16 is lying leg curl. Each has 5–130 kg in 5 kg increments. The local reference sheets confirm the station column and exercise aliases. Use the per-sheet legend and review conventions from routine-photo-import. The shared inventories remain editable generic defaults. Add further stations only when verified.
+
+The optional catalog data on a gym holds the applied profile, link status, local UUID mappings and retired IDs. The existing editable equipment and inventories are the effective local values. A mapped UUID absent from that equipment is a removal marker. Unlinking retains those values and mappings and disables profile updates and import eligibility. An unchanged station with a confirmed mapping keeps that identity even if another local item shares the station number.
