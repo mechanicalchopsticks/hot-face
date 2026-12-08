@@ -4,7 +4,7 @@ import SwiftData
 public struct CoordinatedModelStore {
     private let schema: Schema
     private let storeURL: URL
-    private let lockURL: URL
+    let lockURL: URL
 
     public init(trainingDirectory: URL) {
         self.init(

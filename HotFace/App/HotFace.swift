@@ -5,6 +5,7 @@ import TrainingDomain
 
 @main
 struct HotFace: App {
+    private let dependencies = TrainingDependencies.live()
     @UIApplicationDelegateAdaptor(HoldAudioDelegate.self) private var audioDelegate
     @Environment(\.scenePhase) private var scenePhase
 
@@ -13,7 +14,7 @@ struct HotFace: App {
             if ProcessInfo.processInfo.arguments.contains("-workout-probe") {
                 ProbeView()
             } else {
-                TrainingTabView()
+                TrainingTabView(dependencies: dependencies)
                     .onChange(of: scenePhase, initial: true) {
                         if scenePhase == .active {
                             SessionActivityController.shared.refresh()

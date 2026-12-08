@@ -6,6 +6,7 @@ import TrainingInterface
 import TrainingRepositories
 
 struct TrainingTabView: View {
+    let dependencies: TrainingDependencies
     private enum Destination { case train, routines, history, settings }
     @State private var selectedTab = Destination.train
     @State private var newRoutineGymID: UUID?
@@ -13,7 +14,8 @@ struct TrainingTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Train", systemImage: "figure.strengthtraining.traditional", value: .train) {
-                ActiveRoutineView()
+                ActiveRoutineView(
+                    loadWorkout: dependencies.openWorkout, openStore: dependencies.openStore, clock: dependencies.clock)
             }
             Tab("Routines", systemImage: "list.bullet.clipboard", value: .routines) {
                 RoutinesView(newRoutineGymID: $newRoutineGymID)
@@ -32,6 +34,10 @@ struct TrainingTabView: View {
 }
 
 private struct ActiveRoutineView: View {
+    let loadWorkout: OpenWorkoutQuery
+    let openStore: () throws -> CoordinatedModelStore
+    let clock: any WorkoutClock
+
     @EnvironmentObject private var audio: HoldAudioDelegate
     @Environment(\.scenePhase) private var scenePhase
     @State private var active: ManualRoutine?
@@ -190,16 +196,16 @@ private struct ActiveRoutineView: View {
 
     private func apply(_ action: SessionCommand.Action, to sessionID: UUID) throws {
         defer { reload() }
-        _ = try TrainingStorage.openStore().apply(
-            SessionCommand(sessionID: sessionID, action: action), clock: SystemWorkoutClock())
+        _ = try openStore().apply(
+            SessionCommand(sessionID: sessionID, action: action), clock: clock)
         SessionActivityController.shared.refresh()
     }
 
     private func finishOpenWorkout() {
         guard let openWorkout else { return }
         do {
-            let store = try TrainingStorage.openStore()
-            _ = try store.apply(SessionCommand(sessionID: openWorkout.id, action: .finish), clock: SystemWorkoutClock())
+            let store = try openStore()
+            _ = try store.apply(SessionCommand(sessionID: openWorkout.id, action: .finish), clock: clock)
             audio.schedule([])
             SessionActivityController.shared.refresh()
             summary = try store.workoutSummary(id: openWorkout.id)
@@ -209,8 +215,7 @@ private struct ActiveRoutineView: View {
 
     private func reload() {
         do {
-            let store = try TrainingStorage.openStore()
-            let workout = try store.openWorkout()
+            let workout = try loadWorkout()
             if openWorkout?.id != workout?.id || declinedProgressionFor != workout?.nextSet?.exercise.id {
                 declinedProgressionFor = nil
             }
@@ -218,24 +223,28 @@ private struct ActiveRoutineView: View {
             if scenePhase == .active { audio.schedule(workout?.countdownCues ?? []) }
             let needsRoutine = workout == nil && presentedWorkout == nil
             if needsRoutine && summary == nil {
+                let store = try openStore()
                 summary = try store.pendingWorkoutSummary()
+                let routine = try summary == nil ? store.activeRoutine() : nil
+                cycle = try routine.map { try store.currentCycle(for: $0.id) }
+                active = routine
+            } else {
+                cycle = nil
+                active = nil
             }
-            let routine = try needsRoutine && summary == nil ? store.activeRoutine() : nil
-            cycle = try routine.map { try store.currentCycle(for: $0.id) }
-            active = routine
             loadFailed = false
         } catch { loadFailed = true }
     }
 
     private func start(day: RoutineDay, routine: ManualRoutine, cycle: RoutineCycle) {
         do {
-            let store = try TrainingStorage.openStore()
+            let store = try openStore()
             let sessionID = UUID()
             _ = try store.apply(
                 SessionCommand(
                     sessionID: sessionID,
                     action: .start(routineID: routine.id, gymID: routine.gymID, dayID: day.id, cycleID: cycle.id)),
-                clock: SystemWorkoutClock())
+                clock: clock)
             SessionActivityController.shared.refresh(startFor: sessionID)
             reload()
         } catch SessionCommandError.missingEquipment {
