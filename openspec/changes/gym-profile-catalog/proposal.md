@@ -22,4 +22,4 @@ None. Existing manual equipment and gym selection behavior remains available.
 
 ## Impact
 
-Touches build resources, CI, TrainingKit storage and Settings. New bundled gyms require an app release.
+See the [refactoring plan](../../refactoring-plan.md). Authoring and packaging can proceed immediately. Local integration uses the consolidated store, TrainingApplication and injected dependencies. This affects build resources, CI, TrainingKit storage and Settings. New bundled gyms require an app release.
