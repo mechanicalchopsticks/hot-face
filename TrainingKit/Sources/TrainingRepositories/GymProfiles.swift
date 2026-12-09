@@ -10,11 +10,9 @@ private typealias GymSelection = TrainingSchemaV1.GymSelection
 public typealias GymProfile = TrainingApplication.GymProfile
 public typealias GymCatalog = TrainingApplication.GymCatalog
 
-public enum GymProfileError: Error, Equatable {
-    case missingGym, missingInventory, emptyName, invalidLoads, invalidReplacement, missingEquipment
-}
+public typealias GymProfileError = TrainingApplication.GymProfileError
 
-extension CoordinatedModelStore {
+extension CoordinatedModelStore: GymManaging {
     public func gymCatalog() throws -> GymCatalog {
         try withContext(readGymCatalog)
     }
@@ -50,8 +48,12 @@ extension CoordinatedModelStore {
         }
     }
 
-    public func checkGymDeletion(_ gymID: UUID) throws {
-        try withContext { try requireClosedSession(inGym: gymID, context: $0) }
+    @discardableResult
+    public func checkGymDeletion(_ gymID: UUID) throws -> GymCatalog {
+        try withContext { context in
+            try requireClosedSession(inGym: gymID, context: context)
+            return try readGymCatalog(in: context)
+        }
     }
 
     public func deleteGym(_ gymID: UUID, replacingWith replacement: UUID? = nil) throws -> GymCatalog {

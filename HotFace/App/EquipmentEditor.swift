@@ -1,7 +1,7 @@
 import SwiftUI
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
-import TrainingRepositories
 
 struct EquipmentEditor: View {
     @Environment(\.dismiss) private var dismiss
