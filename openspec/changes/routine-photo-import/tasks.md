@@ -21,5 +21,9 @@
 
 ## 4. Recognition integration
 
-- [ ] 4.1 Resolve engine selection separately before integration. Evaluate accuracy, privacy, retention and cost with authorized local samples rutina1 and rutina3. Obtain approval before paid processing.
-- [ ] 4.2 Integrate the selected adapter and test failures, retries and offline training after import. Keep samples private and verify image data stays out of logs.
+- [x] 4.1 Compare remote engines on five authorized routines and select Claude Sonnet 5.5. See the evaluation in ../ai-service-backend/design.md.
+- [ ] 4.2 Implement outgoing copy review and local palette extraction. Test redaction, perspective, missing legends, mixed sources and retained originals.
+- [ ] 4.3 Integrate independent side results. Verify partial failure, retained edits, offline training and absence of image data in logs.
+- [ ] 4.4 Implement color sessions and localized names. Test rotating and sparse matrices, similar hues, variable counts, rename, reorder, cycle behavior and disk reopen with prior fixtures.
+- [ ] 4.5 Implement TrainingKit exception classification and grouped review. Test contradictions, coverage, rounds, optional fields, per-side normalization, exclusion and individual overrides in both languages.
+- [ ] 4.6 Measure end-to-end targets and unnecessary warnings on independently authorized new sheets. Record aggregate results without private fixtures.
