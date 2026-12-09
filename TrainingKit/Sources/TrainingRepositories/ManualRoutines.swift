@@ -1,40 +1,18 @@
 import Foundation
 import SwiftData
+import TrainingApplication
 import TrainingDomain
 
-public struct ManualRoutine: Identifiable {
-    public let id: UUID
-    public let gymID: UUID
-    public let revision: Int
-    public var plan: RoutinePlan
+public typealias ManualRoutine = TrainingApplication.ManualRoutine
+public typealias RoutineEditorError = TrainingApplication.RoutineEditorError
 
-    public init(gymID: UUID) {
-        self.id = UUID()
-        self.gymID = gymID
-        self.revision = 0
-        self.plan = RoutinePlan(name: "", days: [])
-    }
-
-    public func copy() -> ManualRoutine {
-        var draft = ManualRoutine(gymID: gymID)
-        draft.plan = plan.copiedForNewRoutine()
-        return draft
-    }
-
+extension ManualRoutine {
     fileprivate init(_ record: TrainingSchemaV1.Routine) throws {
-        self.id = record.id
-        self.gymID = record.gymID
-        self.revision = record.revision
-        self.plan = try record.plan
+        try self.init(id: record.id, gymID: record.gymID, revision: record.revision, plan: record.plan)
     }
 }
 
-public enum RoutineEditorError: Error, Equatable {
-    case incompletePlan, changedRoutine
-    case openSession(UUID)
-}
-
-extension CoordinatedModelStore {
+extension CoordinatedModelStore: RoutineManaging {
     public func activeRoutine() throws -> ManualRoutine? {
         try withContext { context in
             guard let gymID = try selectedGymID(in: context) else { return nil }

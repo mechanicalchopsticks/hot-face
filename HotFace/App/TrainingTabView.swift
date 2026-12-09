@@ -20,13 +20,18 @@ struct TrainingTabView: View {
                         audio: audio.schedule, activity: audio.activity, health: audio.health))
             }
             Tab("Routines", systemImage: "list.bullet.clipboard", value: .routines) {
-                RoutinesView(newRoutineGymID: $newRoutineGymID)
+                RoutinesView(
+                    newRoutineGymID: $newRoutineGymID, operations: dependencies.routines,
+                    workouts: dependencies.workouts, namingDate: dependencies.routineNamingDate)
             }
             Tab("History", systemImage: "clock", value: .history) {
                 HistoryView()
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                GymSettingsView(operations: dependencies.gymCatalog, openStore: dependencies.openStore) { gymID in
+                GymSettingsView(
+                    operations: dependencies.gymCatalog, workouts: dependencies.workouts,
+                    openStore: dependencies.openStore
+                ) { gymID in
                     newRoutineGymID = gymID
                     selectedTab = .routines
                 }

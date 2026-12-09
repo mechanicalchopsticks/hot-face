@@ -1,29 +1,39 @@
 import SwiftUI
-import TrainingAdapters
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
-import TrainingRepositories
+import TrainingPresentation
 
 struct RoutinesView: View {
     @Binding var newRoutineGymID: UUID?
     @Environment(\.locale) private var locale
-    @State private var archived: [ManualRoutine] = []
-    @State private var archiveCandidate: ManualRoutine?
-    @State private var openSessionID: UUID?
-    @State private var archiveFailed = false
-    @State private var gym: GymProfile?
-    @State private var routines: [ManualRoutine] = []
-    @State private var draft: ManualRoutine?
-    @State private var loadFailed = false
+    @State private var model: RoutinesModel
+    let workouts: WorkoutOperations
+    private var gym: GymProfile? { model.list?.gym }
+    private var routines: [ManualRoutine] { model.list?.editable ?? [] }
+    private var archived: [ManualRoutine] { model.list?.archived ?? [] }
+
+    let namingDate: () -> Date
+
+    init(
+        newRoutineGymID: Binding<UUID?>, operations: RoutineOperations, workouts: WorkoutOperations,
+        namingDate: @escaping () -> Date
+    ) {
+        self.namingDate = namingDate
+        self.workouts = workouts
+        _newRoutineGymID = newRoutineGymID
+        _model = State(initialValue: RoutinesModel(operations: operations))
+    }
 
     var body: some View {
+        @Bindable var model = model
         NavigationStack {
             Group {
-                if loadFailed {
+                if model.loadFailed {
                     ContentUnavailableView {
                         Label("Could not load routines", systemImage: "exclamationmark.triangle")
                     } actions: {
-                        Button("Try again", action: reload)
+                        Button("Try again", action: model.reload)
                     }
                 } else if let gym {
                     List {
@@ -48,7 +58,7 @@ struct RoutinesView: View {
                                     HStack(spacing: 12) {
                                         routineSummary(routine)
                                         Button("Copy routine", systemImage: "document.on.document") {
-                                            draft = namedCopy(of: routine, locale: locale)
+                                            model.draft = namedCopy(of: routine, locale: locale)
                                         }
                                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                                         .frame(minWidth: 44, minHeight: 44)
@@ -62,7 +72,7 @@ struct RoutinesView: View {
                     }
                     .listStyle(.insetGrouped).listSectionSpacing(16)
                     .toolbar {
-                        Button("Add routine", systemImage: "plus") { draft = newRoutine(in: gym.id) }
+                        Button("Add routine", systemImage: "plus") { model.draft = newRoutine(in: gym.id) }
                     }
                 } else {
                     ContentUnavailableView(
@@ -71,35 +81,33 @@ struct RoutinesView: View {
                 }
             }
             .navigationTitle("Routines")
-            .onAppear(perform: reload)
+            .onAppear(perform: model.reload)
             .onChange(of: newRoutineGymID, initial: true) {
                 guard let id = newRoutineGymID else { return }
-                reload()
-                if gym?.id == id { draft = newRoutine(in: id) }
+                model.reload()
+                if gym?.id == id { model.draft = newRoutine(in: id) }
                 newRoutineGymID = nil
             }
             .alert(
                 "Archive routine?",
                 isPresented: Binding(
-                    get: { archiveCandidate != nil }, set: { if !$0 { archiveCandidate = nil } }),
-                presenting: archiveCandidate
+                    get: { model.archiveCandidate != nil }, set: { if !$0 { model.archiveCandidate = nil } }),
+                presenting: model.archiveCandidate
             ) { routine in
                 Button("Cancel", role: .cancel) {}
                 Button("Archive routine", role: .destructive) {
-                    do {
-                        try TrainingStorage.openStore().archiveRoutine(routine)
-                        reload()
-                    } catch RoutineEditorError.openSession(let id) { openSessionID = id } catch { archiveFailed = true }
+                    model.archive(routine)
                 }
             } message: { routine in
                 Text(verbatim: routine.plan.name)
             }
-            .alert("Could not archive routine", isPresented: $archiveFailed) { Button("OK") {} }
-            .resolveOpenSession($openSessionID)
-            .sheet(item: $draft, onDismiss: reload) { draft in
-                if let gym {
+            .alert("Could not archive routine", isPresented: $model.archiveFailed) { Button("OK") {} }
+            .resolveOpenSession($model.openSessionID, workouts: workouts)
+            .sheet(item: $model.draft, onDismiss: model.reload) { draft in
+                if let gym, gym.id == draft.gymID {
                     RoutineEditor(
-                        draft: draft, gym: gym, templates: routines + archived,
+                        editor: RoutineEditorState(draft: draft, operations: model.operations), workouts: workouts,
+                        gym: gym, templates: routines + archived,
                         activates: draft.revision == 0 || routines.count > 1)
                 }
             }
@@ -113,7 +121,7 @@ struct RoutinesView: View {
             ? AnyShapeStyle(Color(red: 0.16, green: 0.30, blue: 0.75).gradient)
             : AnyShapeStyle(Color(uiColor: .secondarySystemGroupedBackground))
         return Button {
-            draft = routine
+            model.draft = routine
         } label: {
             if active { activeCard(routine) } else { routineSummary(routine) }
         }
@@ -122,9 +130,9 @@ struct RoutinesView: View {
         .accessibilityValue(Text(verbatim: routineDescription(routine, active: active)))
         .listRowBackground(Rectangle().fill(background))
         .swipeActions(allowsFullSwipe: false) {
-            Button("Archive routine", systemImage: "archivebox") { archiveCandidate = routine }.tint(.orange)
+            Button("Archive routine", systemImage: "archivebox") { model.archiveCandidate = routine }.tint(.orange)
             Button("Copy routine", systemImage: "document.on.document") {
-                draft = namedCopy(of: routine, locale: locale)
+                model.draft = namedCopy(of: routine, locale: locale)
             }.tint(.blue)
         }
     }
@@ -162,31 +170,9 @@ struct RoutinesView: View {
 
     private func newRoutine(in gymID: UUID) -> ManualRoutine {
         var routine = ManualRoutine(gymID: gymID)
-        let monthAndYear = Self.namingDate.formatted(.dateTime.month(.wide).year().locale(locale))
+        let monthAndYear = namingDate().formatted(.dateTime.month(.wide).year().locale(locale))
         routine.plan.name = monthAndYear.prefix(1).uppercased(with: locale) + monthAndYear.dropFirst()
         return routine
-    }
-
-    private static var namingDate: Date {
-        #if DEBUG && targetEnvironment(simulator)
-            if let timestamp = ProcessInfo.processInfo.environment["HOTFACE_UI_TEST_ROUTINE_DATE"],
-                let date = try? Date(timestamp, strategy: .iso8601)
-            {
-                return date
-            }
-        #endif
-        return SystemWorkoutClock().now
-    }
-
-    private func reload() {
-        do {
-            let store = try TrainingStorage.openStore()
-            let catalog = try store.gymCatalog()
-            gym = catalog.gyms.first { $0.id == catalog.activeGymID }
-            routines = try gym.map { try store.editableRoutines(in: $0.id) } ?? []
-            archived = try gym.map { try store.archivedRoutines(in: $0.id) } ?? []
-            loadFailed = false
-        } catch { loadFailed = true }
     }
 }
 
@@ -209,11 +195,7 @@ private func namedCopy(of routine: ManualRoutine, locale: Locale) -> ManualRouti
     return copy
 }
 
-private enum EditorRoute: Hashable {
-    case defaults
-    case day(UUID)
-    case exercise(day: UUID, exercise: UUID)
-}
+private typealias EditorRoute = RoutineEditorState.Route
 
 func formattedRest(_ seconds: TimeInterval, locale: Locale) -> String {
     if let whole = Int(exactly: seconds) {
@@ -275,30 +257,27 @@ private struct EditorNameCard: View {
 private struct RoutineEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-    @State var draft: ManualRoutine
+    @State var editor: RoutineEditorState
+    let workouts: WorkoutOperations
     let gym: GymProfile
     let templates: [ManualRoutine]
     let activates: Bool
-    @State private var openSessionID: UUID?
     @State private var daysEditMode: EditMode = .inactive
-    @State private var path: [EditorRoute] = []
-    @State private var history: GymLoadHistory?
-    @State private var historyFailed = false
     @State private var errorMessage: LocalizedStringKey?
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: $editor.path) {
             Form {
                 Section {
                     EditorNameCard(
-                        title: "Routine name", name: $draft.plan.name,
-                        summary: routineTotals(draft.plan, locale: locale))
+                        title: "Routine name", name: $editor.draft.plan.name,
+                        summary: routineTotals(editor.draft.plan, locale: locale))
                 }
-                if draft.revision == 0 && draft.plan.days.isEmpty && !templates.isEmpty {
+                if editor.draft.revision == 0 && editor.draft.plan.days.isEmpty && !templates.isEmpty {
                     Menu("Copy from routine") {
                         ForEach(templates) { routine in
                             Button {
-                                draft = namedCopy(of: routine, locale: locale)
+                                editor.draft = namedCopy(of: routine, locale: locale)
                             } label: {
                                 Text(verbatim: routine.plan.name)
                             }
@@ -306,7 +285,7 @@ private struct RoutineEditor: View {
                     }
                 }
                 Section {
-                    ForEach(draft.plan.days) { day in
+                    ForEach(editor.draft.plan.days) { day in
                         NavigationLink(value: EditorRoute.day(day.id)) {
                             LabeledContent {
                                 Text(verbatim: exerciseCount(day.exercises.count, locale: locale)).font(.subheadline)
@@ -315,36 +294,35 @@ private struct RoutineEditor: View {
                             }
                         }
                     }
-                    .onMove { draft.plan.days.move(fromOffsets: $0, toOffset: $1) }
-                    .onDelete { draft.plan.days.remove(atOffsets: $0) }
+                    .onMove { editor.draft.plan.days.move(fromOffsets: $0, toOffset: $1) }
+                    .onDelete { editor.draft.plan.days.remove(atOffsets: $0) }
                     Button("Add day", systemImage: "plus") {
-                        let number = draft.plan.days.count + 1
+                        let number = editor.draft.plan.days.count + 1
                         let name = String(localized: LocalizedStringResource("Day \(number)", locale: locale))
-                        let day = RoutineDay(name: name, exercises: [])
-                        draft.plan.days.append(day)
-                        path.append(.day(day.id))
+                        editor.addDay(named: name)
                     }
                 } header: {
                     HStack {
                         Text("Days")
                         Spacer()
-                        if !draft.plan.days.isEmpty { EditButton() }
+                        if !editor.draft.plan.days.isEmpty { EditButton() }
                     }
                 }
                 Section("Routine defaults") {
                     NavigationLink(value: EditorRoute.defaults) {
                         Label {
                             VStack(alignment: .leading, spacing: 4) {
-                                if draft.plan.defaultSets == 1 {
+                                if editor.draft.plan.defaultSets == 1 {
                                     Text("1 set").font(.headline)
                                 } else {
-                                    Text("\(draft.plan.defaultSets) sets").font(.headline)
+                                    Text("\(editor.draft.plan.defaultSets) sets").font(.headline)
                                 }
                                 LabeledContent(
-                                    "Between sets", value: formattedRest(draft.plan.restBetweenSets, locale: locale))
+                                    "Between sets",
+                                    value: formattedRest(editor.draft.plan.restBetweenSets, locale: locale))
                                 LabeledContent(
                                     "Between exercises",
-                                    value: formattedRest(draft.plan.restBetweenExercises, locale: locale))
+                                    value: formattedRest(editor.draft.plan.restBetweenExercises, locale: locale))
                             }
                             .font(.subheadline).monospacedDigit()
                         } icon: {
@@ -355,11 +333,8 @@ private struct RoutineEditor: View {
             }
             .listSectionSpacing(16)
             .environment(\.editMode, $daysEditMode)
-            .task {
-                guard draft.revision == 0 else { return }
-                do { history = try TrainingStorage.openStore().loadHistory(in: gym.id) } catch { historyFailed = true }
-            }
-            .alert("Could not load previous weights", isPresented: $historyFailed) { Button("OK") {} }
+            .task { editor.loadHistory() }
+            .alert("Could not load previous weights", isPresented: $editor.historyFailed) { Button("OK") {} }
             .navigationTitle("Edit routine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -373,18 +348,20 @@ private struct RoutineEditor: View {
                 case .defaults:
                     defaultsEditor
                 case .day(let id):
-                    if let day = $draft.plan.days.first(where: { $0.wrappedValue.id == id }) {
+                    if let day = $editor.draft.plan.days.first(where: { $0.wrappedValue.id == id }) {
                         dayEditor(day)
                     }
                 case .exercise(let dayID, let exerciseID):
-                    if let day = $draft.plan.days.first(where: { $0.wrappedValue.id == dayID }),
+                    if let day = $editor.draft.plan.days.first(where: { $0.wrappedValue.id == dayID }),
                         let exercise = day.exercises.first(where: { $0.wrappedValue.id == exerciseID })
                     {
-                        ExerciseEditor(day: day, exercise: exercise, gym: gym, defaults: draft.plan, history: history)
+                        ExerciseEditor(
+                            day: day, exercise: exercise, gym: gym, defaults: editor.draft.plan, history: editor.history
+                        )
                     }
                 }
             }
-            .resolveOpenSession($openSessionID)
+            .resolveOpenSession($editor.openSessionID, workouts: workouts)
             .alert(
                 "Could not save routine",
                 isPresented: Binding(
@@ -400,25 +377,25 @@ private struct RoutineEditor: View {
     private var defaultsEditor: some View {
         Form {
             Section {
-                Stepper(value: $draft.plan.defaultSets, in: 1...Int.max) {
+                Stepper(value: $editor.draft.plan.defaultSets, in: 1...Int.max) {
                     LabeledContent {
-                        Text(draft.plan.defaultSets, format: .number).monospacedDigit()
+                        Text(editor.draft.plan.defaultSets, format: .number).monospacedDigit()
                     } label: {
                         Label("Sets", systemImage: "square.stack").labelStyle(ExerciseEditorLabelStyle())
                     }
                 }
                 .accessibilityIdentifier("routineSetCount")
             } header: {
-                Text(verbatim: draft.plan.name).textCase(nil)
+                Text(verbatim: editor.draft.plan.name).textCase(nil)
             }
             Section("Rests") {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Image(systemName: "timer").accessibilityHidden(true)
-                    RestStepper(title: "Between sets", seconds: $draft.plan.restBetweenSets)
+                    RestStepper(title: "Between sets", seconds: $editor.draft.plan.restBetweenSets)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Image(systemName: "hourglass").accessibilityHidden(true)
-                    RestStepper(title: "Between exercises", seconds: $draft.plan.restBetweenExercises)
+                    RestStepper(title: "Between exercises", seconds: $editor.draft.plan.restBetweenExercises)
                 }
             }
         }
@@ -427,7 +404,7 @@ private struct RoutineEditor: View {
     }
 
     private func exerciseRow(_ exercise: ExercisePrescription) -> some View {
-        let sets = draft.plan.setCount(for: exercise)
+        let sets = editor.draft.plan.setCount(for: exercise)
         let segment = exercise.segments.count == 1 ? exercise.segments.first : nil
         let symbol =
             switch segment {
@@ -474,18 +451,17 @@ private struct RoutineEditor: View {
             let groups = supersets.keys.sorted { $0.uuidString < $1.uuidString }
             Section {
                 Button("Add exercise", systemImage: "plus") {
-                    let exercise = ExercisePrescription(name: "", segments: [.repetitions(10)])
-                    day.wrappedValue.exercises.append(exercise)
-                    path.append(.exercise(day: day.wrappedValue.id, exercise: exercise.id))
+                    editor.addExercise(to: day.wrappedValue.id)
                 }
                 if day.wrappedValue.exercises.count >= 2 || !groups.isEmpty {
                     NavigationLink {
                         SupersetEditor(
                             day: day.wrappedValue, available: day.wrappedValue.exercises,
-                            defaultSets: draft.plan.defaultSets,
-                            roundRest: draft.plan.restBetweenSets, finalRest: draft.plan.restBetweenExercises,
+                            defaultSets: editor.draft.plan.defaultSets,
+                            roundRest: editor.draft.plan.restBetweenSets,
+                            finalRest: editor.draft.plan.restBetweenExercises,
                             isWorkout: false
-                        ) { edit, _ in try day.wrappedValue.apply(edit, defaultSets: draft.plan.defaultSets) }
+                        ) { edit, _ in try day.wrappedValue.apply(edit, defaultSets: editor.draft.plan.defaultSets) }
                     } label: {
                         Label("Supersets", systemImage: "link")
                     }
@@ -499,8 +475,8 @@ private struct RoutineEditor: View {
                                 settings: Binding(
                                     get: { day.wrappedValue.supersetRests[id] ?? SupersetRest() },
                                     set: { day.wrappedValue.supersetRests[id] = $0 }),
-                                defaultRoundRest: draft.plan.restBetweenSets,
-                                defaultFinalRest: draft.plan.restBetweenExercises)
+                                defaultRoundRest: editor.draft.plan.restBetweenSets,
+                                defaultFinalRest: editor.draft.plan.restBetweenExercises)
                         } label: {
                             Text(verbatim: supersets[id, default: []].map(\.name).joined(separator: " + "))
                         }
@@ -516,10 +492,10 @@ private struct RoutineEditor: View {
 
     private func save() {
         do {
-            try TrainingStorage.openStore().saveRoutine(draft)
+            try editor.save()
             dismiss()
         } catch RoutineEditorError.openSession(let id) {
-            openSessionID = id
+            editor.openSessionID = id
         } catch RoutineEditorError.incompletePlan {
             errorMessage =
                 "Name the routine, each day and each exercise. Add at least one day, an exercise per day and a segment per exercise."
@@ -534,13 +510,15 @@ private struct RoutineEditor: View {
 }
 
 extension View {
-    func resolveOpenSession(_ sessionID: Binding<UUID?>) -> some View {
-        modifier(OpenSessionAlert(sessionID: sessionID))
+    func resolveOpenSession(_ sessionID: Binding<UUID?>, workouts: WorkoutOperations) -> some View {
+        modifier(OpenSessionAlert(sessionID: sessionID, workouts: workouts))
     }
 }
 
 private struct OpenSessionAlert: ViewModifier {
     @Binding var sessionID: UUID?
+    let workouts: WorkoutOperations
+    @Environment(SessionActivityController.self) private var activity
     @State private var finishFailed = false
 
     func body(content: Content) -> some View {
@@ -552,8 +530,8 @@ private struct OpenSessionAlert: ViewModifier {
             Button("Keep training", role: .cancel) {}
             Button("Finish workout") {
                 do {
-                    try TrainingDependencies.live().workouts.apply(.init(sessionID: id, action: .finish)) {
-                        SessionActivityController.shared.refresh()
+                    try workouts.apply(.init(sessionID: id, action: .finish)) {
+                        activity.refresh()
                     }
                 } catch { finishFailed = true }
             }

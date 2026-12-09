@@ -111,3 +111,16 @@ struct LocalizationTests {
         #expect(TrainingDisplayFormat.date(sampleDate, locale: locale, timeZone: utc) == date)
     }
 }
+
+extension LocalizationTests {
+    @Test(arguments: [("en_US", "12.5", "12,5"), ("es_ES", "12,5", "12.5")])
+    func weightReviewKeepsInputUntilConfirmation(identifier: String, valid: String, invalid: String) {
+        var input = WeightInput(12.5, locale: Locale(identifier: identifier))
+        #expect(input.text == valid)
+        input.text = invalid
+        #expect(input.value == nil)
+        #expect(input.text == invalid)
+        input.text = " " + valid + " "
+        #expect(input.value == 12.5)
+    }
+}

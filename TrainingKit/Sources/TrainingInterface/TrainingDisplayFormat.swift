@@ -81,3 +81,15 @@ extension WeightSuggestion.Reason {
         }
     }
 }
+
+public struct WeightInput {
+    public var text: String
+    private let locale: Locale
+
+    public init(_ amount: Decimal, locale: Locale) {
+        self.locale = locale
+        text = TrainingDisplayFormat.editableWeight(amount, locale: locale)
+    }
+
+    public var value: Decimal? { TrainingDisplayFormat.parseWeight(text, locale: locale) }
+}
