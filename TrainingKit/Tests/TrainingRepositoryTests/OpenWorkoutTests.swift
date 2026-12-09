@@ -21,8 +21,9 @@ struct OpenWorkoutTests {
         let start = SessionCommand.Action.start(routineID: routine.id, gymID: gym, dayID: day.id, cycleID: cycle.id)
         let sessionID = UUID()
         let clock = SetClock(0)
+        let operations = WorkoutOperations(clock: clock, open: store)
         func apply(_ action: SessionCommand.Action) throws {
-            _ = try store().apply(.init(sessionID: sessionID, action: action), clock: clock)
+            try operations.apply(.init(sessionID: sessionID, action: action))
         }
         try apply(start)
         try apply(
@@ -30,9 +31,9 @@ struct OpenWorkoutTests {
         try apply(.logCurrentSet(exerciseID: row.id, number: 1))
         try apply(.rate(exerciseID: row.id, effort: .easy))
         let discard = SessionCommand(sessionID: sessionID, action: .discard)
-        #expect(try store().apply(discard, clock: clock) == .applied)
-        #expect(try store().apply(discard, clock: clock) == .alreadyApplied)
-        #expect(try store().openWorkout() == nil)
+        #expect(try operations.apply(discard) == .applied)
+        #expect(try operations.apply(discard) == .alreadyApplied)
+        #expect(try operations.load() == nil)
         #expect(try store().pendingWorkoutSummary() == nil)
         #expect(try store().currentCycle(for: routine.id).availableDayIDs == [day.id])
         try store().withContext { context in

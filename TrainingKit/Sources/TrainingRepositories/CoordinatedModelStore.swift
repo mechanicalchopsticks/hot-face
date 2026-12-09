@@ -5,6 +5,7 @@ public struct CoordinatedModelStore {
     private let schema: Schema
     private let storeURL: URL
     let lockURL: URL
+    var saveSession: @Sendable (ModelContext) throws -> Void = { try $0.save() }
 
     public init(trainingDirectory: URL) {
         self.init(

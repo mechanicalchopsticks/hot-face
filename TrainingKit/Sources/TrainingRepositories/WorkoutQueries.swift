@@ -28,6 +28,7 @@ extension CoordinatedModelStore: OpenWorkoutReading {
             let writer = SessionWriter(context: context, sessionID: session.id)
             let date = clock?.now ?? .now
             try writer.reconcileTimer(in: session, at: date)
+            if context.hasChanges { try context.save() }
             guard session.finishedAt == nil else { return nil }
             return try writer.workout(session, at: date)
         }

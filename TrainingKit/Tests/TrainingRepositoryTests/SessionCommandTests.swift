@@ -3,7 +3,8 @@ import SwiftData
 import Testing
 import TrainingApplication
 import TrainingDomain
-import TrainingRepositories
+
+@testable import TrainingRepositories
 
 private typealias V1 = TrainingSchemaV1
 
@@ -55,6 +56,10 @@ private struct Fixture {
         start = SessionCommand(sessionID: sessionID, action: action)
     }
 
+    func operations(at seconds: TimeInterval) -> WorkoutOperations {
+        WorkoutOperations(clock: FixedClock(seconds)) { store }
+    }
+
     func command(_ action: SessionCommand.Action) -> SessionCommand {
         SessionCommand(sessionID: sessionID, action: action)
     }
@@ -86,6 +91,31 @@ private struct Fixture {
 }
 
 struct SessionCommandTests {
+    @Test func startRejectsASecondSessionAndRecoversTheOriginalPrescription() throws {
+        let f = try Fixture()
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        guard case .start(let routine, let gym, let day, let cycle) = f.start.action else {
+            Issue.record("Missing start")
+            return
+        }
+        func start(_ id: UUID) throws -> SessionCommandResult {
+            try f.operations(at: 42).start(sessionID: id, routineID: routine, gymID: gym, dayID: day, cycleID: cycle)
+        }
+        #expect(try start(f.sessionID) == .applied)
+        #expect(throws: SessionCommandError.sessionAlreadyOpen) { try start(UUID()) }
+        var edited = try #require(try f.store.activeRoutine())
+        edited.plan.days[0].exercises[0].sets = 7
+        try f.store.saveRoutine(edited)
+        let restored = try #require(try f.operations(at: 86400).load())
+        #expect(restored.id == f.sessionID)
+        #expect(restored.nextSet?.exercise == f.exercise)
+        try f.store.withContext { context in
+            let sessions = try context.fetch(FetchDescriptor<V1.Session>())
+            #expect(sessions.count == 1)
+            #expect(sessions.first?.startedAt == FixedClock(42).now)
+        }
+    }
+
     @Test(arguments: [false, true])
     func listEditsKeepTheSelectedRestBlock(reorder: Bool) throws {
         let exercises = ["Press", "A", "B", "C", "D"].map {
@@ -392,10 +422,9 @@ struct SessionCommandTests {
         defer { try? FileManager.default.removeItem(at: f.directory) }
         _ = try f.store.apply(f.start, clock: FixedClock(0))
         func control(_ action: WorkoutAction, revision: Int, at time: Double) throws {
-            _ = try f.store.apply(
+            try f.operations(at: time).apply(
                 f.command(
-                    .controlTimer(exerciseID: f.exercise.id, number: 1, expectedRevision: revision, action: action)),
-                clock: FixedClock(time))
+                    .controlTimer(exerciseID: f.exercise.id, number: 1, expectedRevision: revision, action: action)))
         }
         try control(.start, revision: 0, at: 0)
         try control(.pause, revision: 1, at: 2)
@@ -858,17 +887,90 @@ struct SessionCommandTests {
         #expect(summary.exercises[0].sets.map(\.performance.segments) == [[.seconds(7)], [.seconds(20)]])
     }
 
+    @Test(arguments: [false, true])
+    func failedSaveRollsBackSetAndReceiptBeforeRetry(expiredTimer: Bool) throws {
+        let f = try Fixture(
+            exercise: .init(name: "Exercise", sets: 2, segments: expiredTimer ? [.seconds(5)] : [.repetitions(8)]))
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        try f.operations(at: 0).apply(f.start)
+        if expiredTimer {
+            try f.operations(at: 0).apply(
+                f.command(
+                    .controlTimer(
+                        exerciseID: f.exercise.id, number: 1, expectedRevision: 0, action: .start)))
+        }
+        let command = f.command(expiredTimer ? .finish : .logCurrentSet(exerciseID: f.exercise.id, number: 1))
+        var effects = 0
+        var failingStore = f.store
+        failingStore.saveSession = { context in
+            #expect(context.hasChanges)
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        let failing = WorkoutOperations(clock: FixedClock(8)) { failingStore }
+        #expect(throws: CocoaError(.fileWriteOutOfSpace)) {
+            try failing.apply(command) { effects += 1 }
+        }
+        func verify(_ count: Int) throws {
+            try f.store.withContext { context in
+                let receipts = try context.fetch(FetchDescriptor<V1.CommandReceipt>())
+                #expect(receipts.filter { $0.id == command.id }.count == count)
+                #expect(try context.fetchCount(FetchDescriptor<V1.PerformedSet>()) == count)
+                let session = try #require(context.fetch(FetchDescriptor<V1.Session>()).first)
+                #expect((session.finishedAt != nil) == (expiredTimer && count == 1))
+                #expect(try (session.prescription.timer != nil) == (expiredTimer && count == 0))
+            }
+            #expect(effects == count)
+        }
+        try verify(0)
+        try f.operations(at: 8).apply(command) { effects += 1 }
+        try f.operations(at: 9).apply(command) { effects += 1 }
+        try verify(1)
+    }
+
+    @MainActor @Test func lockedControlRefreshesAtPreparationAndAfterStaleRevision() async throws {
+        let f = try Fixture(exercise: .init(name: "Plank", sets: 2, segments: [.seconds(5)]))
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        let operations = f.operations(at: 10)
+        try operations.apply(f.start)
+        var events: [String] = []
+        func tap(_ revision: Int) async -> Bool {
+            await operations.performControl(
+                sessionID: f.sessionID, exerciseID: f.exercise.id, number: 1, revision: revision, action: .start,
+                refresh: { events.append("refresh") },
+                wait: { delay in
+                    #expect(delay == 3)
+                    events.append("wait")
+                })
+        }
+        let started = await tap(0)
+        #expect(started)
+        #expect(events == ["refresh", "wait", "refresh"])
+        #expect(try f.workout(at: 13).timer?.phase(at: FixedClock(13).now) == .exercise)
+        events.removeAll()
+        let stale = await tap(0)
+        #expect(!stale)
+        #expect(events == ["refresh"])
+        #expect(try f.workout(at: 13).timer?.revision == 1)
+    }
+
     @Test func workoutContractsRecoverOneSetAfterReplay() throws {
         let f = try Fixture()
         defer { try? FileManager.default.removeItem(at: f.directory) }
-        let writer: any SessionCommandApplying = f.store
-        #expect(try writer.apply(f.start, clock: FixedClock(0)) == .applied)
-        let command = f.complete(1)
-        #expect(try writer.apply(command, clock: FixedClock(10)) == .applied)
-        let reopened: any SessionCommandApplying = CoordinatedModelStore(trainingDirectory: f.directory)
-        #expect(try reopened.apply(command, clock: FixedClock(11)) == .alreadyApplied)
-        let reader: any OpenWorkoutReading = CoordinatedModelStore(trainingDirectory: f.directory)
-        let restored = try #require(try reader.openWorkout(clock: FixedClock(12)))
+        let app = f.operations(at: 10)
+        let control = f.operations(at: 11)
+        #expect(try app.apply(f.start) == .applied)
+        let command = f.command(.logCurrentSet(exerciseID: f.exercise.id, number: 1))
+        #expect(try control.apply(command) == .applied)
+        let reopened = f.operations(at: 12)
+        #expect(try reopened.apply(command) == .alreadyApplied)
+        let collision = SessionCommand(id: command.id, sessionID: f.sessionID, action: .finish)
+        #expect(throws: SessionCommandError.conflictingIdentifier) { try reopened.apply(collision) }
+        let rest = try #require(try reopened.load()?.rest)
+        let extend = f.command(.adjustRest(setID: rest.id, adjustment: .extend))
+        #expect(try reopened.apply(extend) == .applied)
+        #expect(try f.operations(at: 13).apply(extend) == .alreadyApplied)
+        let restored = try #require(try f.operations(at: 14).load())
+        #expect(restored.rest?.endsAt == rest.endsAt.addingTimeInterval(15))
         #expect(restored.id == f.sessionID)
         #expect(restored.completedSetCount(for: f.exercise.id) == 1)
         #expect(restored.nextSet?.number == 2)
@@ -895,8 +997,8 @@ struct SessionCommandTests {
     @Test func partiallyFinishedSummaryRetainsWorkAndRating() throws {
         let f = try Fixture(withExistingSet: true)
         defer { try? FileManager.default.removeItem(at: f.directory) }
-        _ = try f.store.apply(f.command(.finish), clock: FixedClock(50))
-        _ = try f.store.apply(f.command(.rateFinished(exerciseID: f.exercise.id, effort: .hard)), clock: FixedClock(51))
+        try f.operations(at: 50).apply(f.command(.finish))
+        try f.operations(at: 51).apply(f.command(.rateFinished(exerciseID: f.exercise.id, effort: .hard)))
         let summary = try f.store.workoutSummary(id: f.sessionID)
         #expect(summary.partial && summary.exercises[0].unperformed == 1)
         #expect(summary.exercises[0].effort == .hard)

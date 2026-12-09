@@ -22,9 +22,23 @@ extension CoordinatedModelStore: SessionCommandApplying {
             if let session = try writer.session(), session.finishedAt == nil {
                 try writer.reconcileTimer(in: session, at: date)
             }
-            let result = try writer.perform(command.action, at: date)
+            let reconciled = context.hasChanges
+            let result: SessionCommandResult
+            do {
+                result = try writer.perform(command.action, at: date)
+            } catch {
+                // A rejected control must not undo an expiry or commit any of its own edits.
+                if reconciled {
+                    context.rollback()
+                    if let session = try writer.session() {
+                        try writer.reconcileTimer(in: session, at: date)
+                        try saveSession(context)
+                    }
+                }
+                throw error
+            }
             context.insert(try Receipt(command))
-            try context.save()
+            try saveSession(context)
             return result
         }
     }
@@ -438,8 +452,6 @@ struct SessionWriter {
             plan.timer = timer
             try session.updatePrescription(plan)
         }
-        // Expiry is already due even if the command that woke the app turns out to be stale.
-        try context.save()
     }
 
     private func completeTimer(

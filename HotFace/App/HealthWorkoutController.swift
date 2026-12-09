@@ -1,9 +1,16 @@
 import HealthKit
 import Observation
+import TrainingApplication
 
 @MainActor @Observable
 final class HealthWorkoutController: NSObject, HKWorkoutSessionDelegate {
-    static let shared = HealthWorkoutController()
+    static let shared = HealthWorkoutController(loadWorkout: TrainingDependencies.live().workouts.load)
+    private let loadWorkout: OpenWorkoutQuery
+
+    init(loadWorkout: OpenWorkoutQuery) {
+        self.loadWorkout = loadWorkout
+        super.init()
+    }
 
     enum Status { case idle, starting, running, denied, unavailable }
     private(set) var status = Status.idle
@@ -19,7 +26,7 @@ final class HealthWorkoutController: NSObject, HKWorkoutSessionDelegate {
             guard let self, let workoutID, workoutID != openID else { return }
             // A newer workout may have started while ActivityKit was publishing.
             do {
-                if try TrainingStorage.openStore().openWorkout()?.id != workoutID { end() }
+                if try loadWorkout()?.id != workoutID { end() }
             } catch { return }
         }
 
@@ -39,7 +46,7 @@ final class HealthWorkoutController: NSObject, HKWorkoutSessionDelegate {
                     // The old one-set trial had no associated HotFace workout identifier.
                     if let previousID, workoutID == previousID,
                         previous.state == .running || previous.state == .paused,
-                        (try? TrainingStorage.openStore().openWorkout()?.id) == previousID
+                        (try? loadWorkout()?.id) == previousID
                     {
                         session = previous
                         previous.delegate = self
@@ -83,7 +90,7 @@ final class HealthWorkoutController: NSObject, HKWorkoutSessionDelegate {
                     status = .denied
                     return
                 }
-                guard try TrainingStorage.openStore().openWorkout()?.id == id else {
+                guard try loadWorkout()?.id == id else {
                     end()
                     return
                 }

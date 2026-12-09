@@ -3,7 +3,6 @@ import AppIntents
 import Foundation
 import TrainingApplication
 import TrainingDomain
-import TrainingRepositories
 import UserNotifications
 
 struct SessionActivity: ActivityAttributes {
@@ -49,37 +48,12 @@ struct SessionControlIntent: LiveActivityIntent {
             activity.activityState == .active || activity.activityState == .stale,
             let id = UUID(uuidString: exerciseID), let action = WorkoutAction(rawValue: action)
         else { throw SessionActivityError.stale }
-        let dependencies = TrainingDependencies.live()
-        let controller = SessionActivityController.shared
-        do {
-            let store = try dependencies.openStore()
-            let command: SessionCommand.Action
-            if let revision {
-                command = .controlTimer(exerciseID: id, number: number, expectedRevision: revision, action: action)
-            } else {
-                guard action == .complete else { throw SessionActivityError.stale }
-                command = .logCurrentSet(exerciseID: id, number: number)
-            }
-            guard
-                try store.apply(
-                    .init(sessionID: activity.attributes.sessionID, action: command),
-                    clock: dependencies.clock) == .applied
-            else { throw SessionActivityError.stale }
-        } catch {
-            await controller.refresh().value
-            throw SessionActivityError.stale
-        }
-        await controller.refresh().value
-        // A locked intent can be suspended as soon as it returns. Publish the end of
-        // the three-second preparation before handing control back to iOS.
-        if action == .start || action == .resume,
-            let workout = try? dependencies.openWorkout(), workout.id == activity.attributes.sessionID,
-            let start = workout.timer?.exerciseStart, start > dependencies.clock.now,
-            start.timeIntervalSince(dependencies.clock.now) <= 3
-        {
-            try? await Task.sleep(for: .seconds(max(0, start.timeIntervalSince(dependencies.clock.now))))
-            await controller.refresh().value
-        }
+        let applied = await TrainingDependencies.live().workouts.performControl(
+            sessionID: activity.attributes.sessionID, exerciseID: id, number: number, revision: revision,
+            action: action,
+            refresh: { await SessionActivityController.shared.refresh().value },
+            wait: { try? await Task.sleep(for: .seconds($0)) })
+        guard applied else { throw SessionActivityError.stale }
         NotificationCenter.default.post(name: .workoutControlPerformed, object: nil)
         return .result()
     }
@@ -115,7 +89,7 @@ extension WorkoutTimingCue.Kind {
 
 @MainActor @Observable
 final class SessionActivityController {
-    static let shared = SessionActivityController(loadWorkout: TrainingDependencies.live().openWorkout)
+    static let shared = SessionActivityController(loadWorkout: TrainingDependencies.live().workouts.load)
     private let loadWorkout: OpenWorkoutQuery
 
     init(loadWorkout: OpenWorkoutQuery) {

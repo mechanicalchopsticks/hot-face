@@ -6,6 +6,7 @@ import TrainingInterface
 import TrainingRepositories
 
 struct WorkoutSessionView: View {
+    let dependencies: TrainingDependencies
     @EnvironmentObject private var audio: HoldAudioDelegate
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -25,7 +26,7 @@ struct WorkoutSessionView: View {
 
     var body: some View {
         if let summary {
-            FinishedWorkoutView(summary: summary) { dismiss() }
+            FinishedWorkoutView(dependencies: dependencies, summary: summary) { dismiss() }
         } else {
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
                 training(at: timeline.date)
@@ -89,14 +90,14 @@ struct WorkoutSessionView: View {
                                         ProgressionFields(suggestion: suggestion, loads: progression.loads) {
                                             load, repetitions in
                                             do {
-                                                let store = try TrainingStorage.openStore()
+                                                let store = try dependencies.openStore()
                                                 try store.acceptProgressionSuggestion(
                                                     suggestion, load: load, repetitions: repetitions,
                                                     routineID: workout.prescription.routineID,
                                                     exerciseID: set.exercise.id, sessionID: workout.id,
-                                                    clock: SystemWorkoutClock(), mode: progressionMode)
+                                                    clock: dependencies.clock, mode: progressionMode)
                                                 self.progression = nil
-                                                try reload(from: store)
+                                                refresh()
                                             } catch {
                                                 refresh()
                                                 loadProgression(for: startingID)
@@ -187,7 +188,9 @@ struct WorkoutSessionView: View {
                 try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
                 if !Task.isCancelled { refresh() }
             }
-            .modifier(DiscardWorkoutConfirmation(sessionID: $discardID) { dismiss() })
+            .modifier(
+                DiscardWorkoutConfirmation(operations: dependencies.workouts, sessionID: $discardID) { dismiss() }
+            )
             .confirmationDialog("Finish workout", isPresented: $confirmsFinish, titleVisibility: .visible) {
                 Button("Finish workout", action: finish)
             } message: {
@@ -283,9 +286,9 @@ struct WorkoutSessionView: View {
     private func loadProgression(for exerciseID: UUID?) {
         do {
             guard let exerciseID, exerciseID != declinedProgressionFor,
-                let offer = try TrainingStorage.openStore().progressionOffer(
+                let offer = try dependencies.openStore().progressionOffer(
                     routineID: workout.prescription.routineID, exerciseID: exerciseID, sessionID: workout.id,
-                    clock: SystemWorkoutClock(), mode: progressionMode)
+                    clock: dependencies.clock, mode: progressionMode)
             else {
                 progression = nil
                 return
@@ -361,32 +364,31 @@ struct WorkoutSessionView: View {
     }
 
     private func apply(_ action: SessionCommand.Action) throws {
-        let store = try TrainingStorage.openStore()
-        _ = try store.apply(SessionCommand(sessionID: workout.id, action: action), clock: SystemWorkoutClock())
-        try reload(from: store)
+        defer { refresh() }
+        try dependencies.workouts.apply(.init(sessionID: workout.id, action: action))
     }
 
     private func respondToRest(_ action: SessionCommand.Action) {
-        do { try apply(action) } catch SessionCommandError.restUnavailable {
-            refresh()
-        } catch { actionError = "Could not update workout" }
-    }
-
-    private func refresh(startActivity: Bool = false) {
-        do { try reload(from: TrainingStorage.openStore(), startActivity: startActivity) } catch {
+        do { try apply(action) } catch SessionCommandError.restUnavailable {} catch {
             actionError = "Could not update workout"
         }
     }
 
-    private func reload(from store: CoordinatedModelStore, startActivity: Bool = false) throws {
-        let open = try store.openWorkout()
+    private func refresh(startActivity: Bool = false) {
+        do { try reload(startActivity: startActivity) } catch {
+            actionError = "Could not update workout"
+        }
+    }
+
+    private func reload(startActivity: Bool) throws {
+        let open = try dependencies.workouts.load()
         audio.schedule(open?.countdownCues ?? [])
         SessionActivityController.shared.refresh(startFor: startActivity ? workout.id : nil)
         if let updated = open, updated.id == workout.id {
             workout = updated
             if updated.nextSet == nil && !updated.skippedExerciseIDs.isEmpty { dismiss() }
         } else {
-            summary = try store.workoutSummary(id: workout.id)
+            summary = try dependencies.openStore().workoutSummary(id: workout.id)
         }
     }
 
@@ -396,7 +398,6 @@ struct WorkoutSessionView: View {
                 .controlTimer(
                     exerciseID: set.exercise.id, number: set.number, expectedRevision: revision, action: action))
         } catch {
-            refresh()
             actionError = "Could not update workout"
         }
     }
