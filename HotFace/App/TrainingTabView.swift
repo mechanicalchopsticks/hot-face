@@ -14,8 +14,7 @@ struct TrainingTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Train", systemImage: "figure.strengthtraining.traditional", value: .train) {
-                ActiveRoutineView(
-                    loadWorkout: dependencies.openWorkout, openStore: dependencies.openStore, clock: dependencies.clock)
+                ActiveRoutineView(dependencies: dependencies)
             }
             Tab("Routines", systemImage: "list.bullet.clipboard", value: .routines) {
                 RoutinesView(newRoutineGymID: $newRoutineGymID)
@@ -34,9 +33,7 @@ struct TrainingTabView: View {
 }
 
 private struct ActiveRoutineView: View {
-    let loadWorkout: OpenWorkoutQuery
-    let openStore: () throws -> CoordinatedModelStore
-    let clock: any WorkoutClock
+    let dependencies: TrainingDependencies
 
     @EnvironmentObject private var audio: HoldAudioDelegate
     @Environment(\.scenePhase) private var scenePhase
@@ -136,19 +133,22 @@ private struct ActiveRoutineView: View {
             }
             .navigationTitle("Train")
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(DiscardWorkoutConfirmation(sessionID: $discardID, didDiscard: reload))
+            .modifier(
+                DiscardWorkoutConfirmation(operations: dependencies.workouts, sessionID: $discardID, didDiscard: reload)
+            )
             .confirmationDialog("Finish workout", isPresented: $confirmsFinish, titleVisibility: .visible) {
                 Button("Finish workout") { finishOpenWorkout() }
             } message: {
                 Text("Your completed sets will be kept.")
             }
             .sheet(item: $summary, onDismiss: reload) { value in
-                FinishedWorkoutView(summary: value) { summary = nil }
+                FinishedWorkoutView(dependencies: dependencies, summary: value) { summary = nil }
             }
             .alert("Could not update workout", isPresented: $updateFailed) { Button("OK") {} }
             .alert("Could not finish workout", isPresented: $finishFailed) { Button("OK") {} }
             .sheet(item: $presentedWorkout, onDismiss: closeWorkoutScreen) { workout in
-                WorkoutSessionView(workout: workout, declinedProgressionFor: $declinedProgressionFor)
+                WorkoutSessionView(
+                    dependencies: dependencies, workout: workout, declinedProgressionFor: $declinedProgressionFor)
             }
             .alert(
                 "Could not start workout",
@@ -196,26 +196,26 @@ private struct ActiveRoutineView: View {
 
     private func apply(_ action: SessionCommand.Action, to sessionID: UUID) throws {
         defer { reload() }
-        _ = try openStore().apply(
-            SessionCommand(sessionID: sessionID, action: action), clock: clock)
-        SessionActivityController.shared.refresh()
+        try dependencies.workouts.apply(.init(sessionID: sessionID, action: action)) {
+            SessionActivityController.shared.refresh()
+        }
     }
 
     private func finishOpenWorkout() {
         guard let openWorkout else { return }
         do {
-            let store = try openStore()
-            _ = try store.apply(SessionCommand(sessionID: openWorkout.id, action: .finish), clock: clock)
-            audio.schedule([])
-            SessionActivityController.shared.refresh()
-            summary = try store.workoutSummary(id: openWorkout.id)
-            reload()
+            defer { reload() }
+            try dependencies.workouts.apply(.init(sessionID: openWorkout.id, action: .finish)) {
+                audio.schedule([])
+                SessionActivityController.shared.refresh()
+            }
+            summary = try dependencies.openStore().workoutSummary(id: openWorkout.id)
         } catch { finishFailed = true }
     }
 
     private func reload() {
         do {
-            let workout = try loadWorkout()
+            let workout = try dependencies.workouts.load()
             if openWorkout?.id != workout?.id || declinedProgressionFor != workout?.nextSet?.exercise.id {
                 declinedProgressionFor = nil
             }
@@ -223,7 +223,7 @@ private struct ActiveRoutineView: View {
             if scenePhase == .active { audio.schedule(workout?.countdownCues ?? []) }
             let needsRoutine = workout == nil && presentedWorkout == nil
             if needsRoutine && summary == nil {
-                let store = try openStore()
+                let store = try dependencies.openStore()
                 summary = try store.pendingWorkoutSummary()
                 let routine = try summary == nil ? store.activeRoutine() : nil
                 cycle = try routine.map { try store.currentCycle(for: $0.id) }
@@ -238,14 +238,12 @@ private struct ActiveRoutineView: View {
 
     private func start(day: RoutineDay, routine: ManualRoutine, cycle: RoutineCycle) {
         do {
-            let store = try openStore()
             let sessionID = UUID()
-            _ = try store.apply(
-                SessionCommand(
-                    sessionID: sessionID,
-                    action: .start(routineID: routine.id, gymID: routine.gymID, dayID: day.id, cycleID: cycle.id)),
-                clock: clock)
-            SessionActivityController.shared.refresh(startFor: sessionID)
+            if try dependencies.workouts.start(
+                sessionID: sessionID, routineID: routine.id, gymID: routine.gymID, dayID: day.id, cycleID: cycle.id
+            ) == .applied {
+                SessionActivityController.shared.refresh(startFor: sessionID)
+            }
             reload()
         } catch SessionCommandError.missingEquipment {
             startError = "Assigned equipment was deleted. Choose a replacement."
@@ -776,6 +774,7 @@ private struct SessionExerciseRows: View {
 }
 
 struct DiscardWorkoutConfirmation: ViewModifier {
+    let operations: WorkoutOperations
     @EnvironmentObject private var audio: HoldAudioDelegate
     @Binding var sessionID: UUID?
     let didDiscard: () -> Void
@@ -790,11 +789,11 @@ struct DiscardWorkoutConfirmation: ViewModifier {
         ) { id in
             Button("Discard workout", role: .destructive) {
                 do {
-                    _ = try TrainingStorage.openStore().apply(
-                        SessionCommand(sessionID: id, action: .discard), clock: SystemWorkoutClock())
-                    audio.schedule([])
-                    if HealthWorkoutController.shared.workoutID == id { HealthWorkoutController.shared.end() }
-                    SessionActivityController.shared.refresh(hideFor: id)
+                    try operations.apply(.init(sessionID: id, action: .discard)) {
+                        audio.schedule([])
+                        if HealthWorkoutController.shared.workoutID == id { HealthWorkoutController.shared.end() }
+                        SessionActivityController.shared.refresh(hideFor: id)
+                    }
                     didDiscard()
                 } catch { failed = true }
             }

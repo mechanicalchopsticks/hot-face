@@ -278,11 +278,12 @@ final class RoutineEditorUITests: XCTestCase {
             if !fromTrain { allowWorkoutAccessIfRequested(app) }
             XCTAssertTrue(app.staticTexts["Set 1 of 4"].waitForExistence(timeout: 5))
             press("Complete set")
+            XCTAssertTrue(app.staticTexts["Set 1 completed"].waitForExistence(timeout: 8), app.debugDescription)
             if fromTrain {
                 press("Close")
                 openWorkoutListMenu(in: app)
             } else {
-                press("More")
+                tap(app.navigationBars["Day 1"].buttons["More"])
             }
             press("Discard workout")
             XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 6), app.debugDescription)
@@ -292,7 +293,7 @@ final class RoutineEditorUITests: XCTestCase {
                 openWorkoutListMenu(in: app)
             } else {
                 XCTAssertTrue(app.staticTexts["Set 1 completed"].exists)
-                press("More")
+                tap(app.navigationBars["Day 1"].buttons["More"])
             }
             press("Discard workout")
             tap(app.alerts.buttons["Discard workout"])

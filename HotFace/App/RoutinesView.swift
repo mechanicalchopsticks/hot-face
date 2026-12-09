@@ -552,9 +552,9 @@ private struct OpenSessionAlert: ViewModifier {
             Button("Keep training", role: .cancel) {}
             Button("Finish workout") {
                 do {
-                    _ = try TrainingStorage.openStore().apply(
-                        SessionCommand(sessionID: id, action: .finish), clock: SystemWorkoutClock())
-                    SessionActivityController.shared.refresh()
+                    try TrainingDependencies.live().workouts.apply(.init(sessionID: id, action: .finish)) {
+                        SessionActivityController.shared.refresh()
+                    }
                 } catch { finishFailed = true }
             }
         } message: {

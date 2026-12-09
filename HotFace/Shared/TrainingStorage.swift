@@ -46,7 +46,7 @@ struct TrainingDependencies {
         return Self(clock: SystemWorkoutClock(), openStore: factory.open, gymCatalog: catalog)
     }
 
-    var openWorkout: OpenWorkoutQuery {
-        OpenWorkoutQuery(clock: clock, openReader: { try openStore() })
+    var workouts: WorkoutOperations {
+        WorkoutOperations(clock: clock, open: { try openStore() })
     }
 }
