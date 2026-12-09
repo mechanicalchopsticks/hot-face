@@ -2,6 +2,7 @@ import AVFAudio
 import AlarmKit
 import OSLog
 import SwiftUI
+import TrainingAdapters
 import TrainingApplication
 import TrainingInterface
 import UserNotifications
@@ -130,30 +131,26 @@ private actor WorkoutCuePlayer {
 final class HoldAudioDelegate: NSObject, ObservableObject, UIApplicationDelegate, UNUserNotificationCenterDelegate,
     AVAudioPlayerDelegate
 {
+    let activity = SessionActivityController.shared
+    private let healthSession = HealthWorkoutController()
+    private(set) lazy var health = HealthWorkoutLifecycle(session: healthSession) {
+        [load = TrainingDependencies.live().workouts.load] in
+        try load()?.id
+    }
     private let cuePlayer = WorkoutCuePlayer()
-    private var playback: Task<Void, Never>?
-    private var foregroundCues = ForegroundWorkoutCues()
+    private let foreground = ForegroundCueScheduler(clock: SystemWorkoutClock()) {
+        try await Task.sleep(for: .seconds($0))
+    }
     private let audioLog = Logger(subsystem: "HotFace", category: "WorkoutAudio")
 
     func schedule(_ cues: [WorkoutTimingCue]) {
-        playback?.cancel()
-        foregroundCues.update(cues, at: .now)
-        playback = Task {
-            guard !Task.isCancelled, foregroundCues.nextDate != nil else { return }
-            let settings = await UNUserNotificationCenter.current().notificationSettings()
-            guard !Task.isCancelled else { return }
-            let systemPlaysExpiry = settings.authorizationStatus == .authorized && settings.soundSetting == .enabled
-            while let deadline = foregroundCues.nextDate {
-                do { try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow))) } catch { return }
-                guard !Task.isCancelled else { return }
-                if let cue = foregroundCues.takeDue(at: .now) {
-                    if await cuePlayer.duckForScheduledBeat(cue) { continue }
-                    if cue.showsNotification && systemPlaysExpiry { continue }
-                    // Once dequeued, a due fallback beat belongs to this task even during a refresh.
-                    play(cue)
-                }
-            }
-        }
+        foreground.schedule(
+            cues,
+            systemPlaysExpiry: {
+                let settings = await UNUserNotificationCenter.current().notificationSettings()
+                return settings.authorizationStatus == .authorized && settings.soundSetting == .enabled
+            }, duckScheduled: { [cuePlayer] in await cuePlayer.duckForScheduledBeat($0) },
+            play: { [weak self] in self?.play($0) })
     }
 
     private func play(_ cue: WorkoutTimingCue) {
@@ -174,12 +171,13 @@ final class HoldAudioDelegate: NSObject, ObservableObject, UIApplicationDelegate
         didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
-        SessionActivityController.shared.scheduleWorkoutAudio = { [weak self] cues in
+        activity.scheduleWorkoutAudio = { [weak self] cues in
             guard let self else { return [] }
             self.schedule(cues)
             return await self.cuePlayer.scheduleCountdowns(cues, delegate: self)
         }
-        HealthWorkoutController.shared.configure()
+        activity.didPublishOpenWorkout = health.reconcile
+        healthSession.configure(health)
         return true
     }
 

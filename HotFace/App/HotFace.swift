@@ -15,9 +15,11 @@ struct HotFace: App {
                 ProbeView()
             } else {
                 TrainingTabView(dependencies: dependencies)
+                    .environment(audioDelegate.health)
+                    .environment(audioDelegate.activity)
                     .onChange(of: scenePhase, initial: true) {
                         if scenePhase == .active {
-                            SessionActivityController.shared.refresh()
+                            audioDelegate.activity.refresh()
                         }
                     }
                     .task {

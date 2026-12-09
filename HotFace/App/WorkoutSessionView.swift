@@ -1,10 +1,13 @@
 import SwiftUI
+import TrainingAdapters
 import TrainingApplication
 import TrainingDomain
 import TrainingInterface
 import TrainingPresentation
 
 struct WorkoutSessionView: View {
+    @Environment(HealthWorkoutLifecycle.self) private var health
+    @Environment(SessionActivityController.self) private var activity
     @State private var model: WorkoutSessionModel
     private var workout: OpenWorkout { model.workout }
 
@@ -134,7 +137,7 @@ struct WorkoutSessionView: View {
                             Button("Show on Lock Screen", systemImage: "lock.rectangle") {
                                 model.republish()
                             }
-                            if HealthWorkoutController.shared.status == .running {
+                            if health.status == .running {
                                 Label("Health session active", systemImage: "heart")
                             }
                             Button("Finish workout") { confirmsFinish = true }
@@ -203,12 +206,11 @@ struct WorkoutSessionView: View {
 
     @ViewBuilder
     private var sessionNotices: some View {
-        let activity = SessionActivityController.shared
         if activity.showingSession != workout.id {
             Button("Show on Lock Screen") { model.showActivity() }
             if activity.controlsUnavailable { Text("Lock Screen controls are unavailable.") }
         }
-        switch HealthWorkoutController.shared.status {
+        switch health.status {
         case .denied: Text("Allow workouts in Health for reliable Lock Screen updates.")
         case .unavailable: Text("Health is unavailable. Lock Screen updates may be delayed.")
         default: EmptyView()
