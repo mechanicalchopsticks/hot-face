@@ -4,19 +4,30 @@ Turn one or both sides of a paper workout sheet into an editable routine draft w
 
 ## ADDED Requirements
 
-### Requirement: Joint extraction from selected photos
+### Requirement: Consolidation of selected photos
 The app SHALL combine printed text, handwriting, colors, and numbering from one or two selected photos into one draft. Import SHALL be allowed to require a connection without blocking training.
 
 #### Scenario: A day spans both sides
 - **WHEN** a day's exercises appear across both photos
 - **THEN** the draft groups them under the same day and orders them using the handwritten numbering
 
-### Requirement: Sheet-specific color legend
-The app SHALL derive each sheet's own color-to-day mapping instead of applying a universal mapping.
+### Requirement: Color-defined sessions
+For the first gym, the importer SHALL use distinct highlight colors across selected sides as session identities within the sheet. It SHALL suggest session order by first occurrence in the legend, reading left to right and top to bottom, ignoring blanks and repeats. It SHALL use handwritten order within each color and retain regular routine cycles independent of attendance dates.
 
-#### Scenario: Orange identifies different days
-- **WHEN** orange represents Day 4 in one sheet and Day 2 in another
-- **THEN** each import uses its own legend
+#### Scenario: Rotating legend
+- **WHEN** pink occurs in columns 1 and 5, then 2 and 6, then 3 and 7, then 4 on successive rows
+- **THEN** pink creates one session in first position and all pink exercises from both sides belong to it
+
+#### Scenario: Variable palette
+- **WHEN** six distinct colors occur with blank cells and repeated colors
+- **THEN** six sessions follow first appearance without creating rest days or calendar events
+
+### Requirement: Editable color names
+Each imported color session SHALL initially use the localized color name and display the original swatch independently of its editable name, stable identity and order. Manual day naming SHALL remain unchanged.
+
+#### Scenario: Rename and reopen
+- **WHEN** the user renames a pink session and changes its position, saves and reopens it
+- **THEN** its new name, original pink indicator, identity, exercise associations and chosen order persist
 
 ### Requirement: Review before saving
 The app SHALL make all imported fields editable and flag uncertain text, crossed-out data, missing order, and unassigned days before saving. It SHALL not invent loads or interpret a station label as a load.
@@ -30,11 +41,11 @@ The app SHALL make all imported fields editable and flag uncertain text, crossed
 - **THEN** the draft assigns its day and leaves its order for review
 
 ### Requirement: Gym-specific abdominal convention
-For the gym associated with the sample sheets, the app SHALL tentatively assign abdominal exercises without a day to Day 1 and require confirmation. An explicit day SHALL take priority, and the convention SHALL not apply to other gyms by default.
+For the gym associated with the sample sheets, the app SHALL tentatively assign abdominal exercises without a day to the first session in legend order and require confirmation. An explicit day SHALL take priority, and the convention SHALL not apply to other gyms by default.
 
 #### Scenario: Missing color on abdominal work
 - **WHEN** an abdominal exercise has no day color in that gym
-- **THEN** the draft includes it as a Day 1 candidate marked for confirmation
+- **THEN** the draft includes it as a first-session candidate marked for confirmation
 
 ### Requirement: Faithful prescriptions
 The app SHALL distinguish seconds, per-side repetitions, and combined segments, and SHALL preserve variants and instructions for review. It SHALL present ambiguous general notes without inventing their distribution.
@@ -127,3 +138,33 @@ The app SHALL retain originals locally with the routine for offline viewing, zoo
 #### Scenario: Default restore
 - **WHEN** a default backup is restored
 - **THEN** the original photos are accessible from their routines
+
+### Requirement: Safe outgoing copies
+The app SHALL check legibility and prepare metadata-free copies with personal identifiers, dates and private observations removed before external analysis. It SHALL preserve originals locally and allow inspection and correction before sending.
+
+#### Scenario: Private note beside a prescription
+- **WHEN** the app cannot reliably separate a private note from an exercise instruction
+- **THEN** upload waits for user adjustment and the original remains unchanged
+
+### Requirement: Actionable exception review
+TrainingKit SHALL classify each issue as resolved, suggestion or blocking pending decision. The app SHALL show source evidence, group compatible decisions, support individual overrides and block saving selected sessions until all required decisions are resolved. Unambiguous normalization SHALL preserve raw evidence. Suggestions SHALL NOT silently apply changes requiring confirmation.
+
+#### Scenario: Equivalent notation
+- **WHEN** a duration says one minute or an unambiguous per-side qualifier appears only in detail
+- **THEN** the draft records 60 seconds or the per-side flag respectively without an extra decision
+
+#### Scenario: Conflicting duration
+- **WHEN** the repetitions column says 25 seconds and the detail says 20 seconds before two ten-repetition segments
+- **THEN** the app shows both readings and requires a duration choice or edit while retaining both later segments
+
+#### Scenario: Shared abdominal suggestion
+- **WHEN** several uncolored abdominal exercises share the first-session convention
+- **THEN** one confirmation can assign them together or the user can decide individually without changing explicitly colored exercises
+
+#### Scenario: Unresolved structure
+- **WHEN** a color cannot be matched, a selected exercise may be missing, a required target is unreadable or an unexplained order collision remains outside explicit rounds
+- **THEN** the user must resolve the affected structure before saving and may inspect the source side if the crop is unreliable
+
+#### Scenario: Optional information
+- **WHEN** a free-weight exercise has no machine or a load is unavailable without conflicting evidence
+- **THEN** the missing optional data alone does not block saving or require confirmation

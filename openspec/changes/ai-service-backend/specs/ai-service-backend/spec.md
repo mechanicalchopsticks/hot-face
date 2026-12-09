@@ -8,7 +8,19 @@ The app SHALL obtain consent before first external processing, disclose provider
 - **THEN** no provider request occurs and local training remains available
 
 ### Requirement: Draft contract
-The service SHALL process one or two photos jointly and return a validated versioned draft with source regions and uncertainty flags. It SHALL allow at most one automatic additional pass for ambiguity or transient failure within budget.
+The service SHALL dispatch one request per selected side to Claude Sonnet 5.5, concurrently for two sides, with the same sheet palette and extraction rules. It SHALL validate each result independently and return one versioned envelope with side identities, field evidence, available source regions and uncertainty flags. It SHALL NOT switch providers automatically. At most one automatic additional pass per logical import SHALL target only an affected side within budget.
+
+#### Scenario: Concurrent sides
+- **WHEN** the reverse finishes before the front
+- **THEN** each result retains its source identity and both share one logical quota charge
+
+#### Scenario: Partial failure
+- **WHEN** one side succeeds and the other times out
+- **THEN** the client retains the successful result and edits while only the failed side is eligible for retry with a distinct attempt ID
+
+#### Scenario: Provider unavailable
+- **WHEN** the chosen provider cannot process a request
+- **THEN** the service reports a recoverable failure without disclosing images to a second provider
 
 #### Scenario: The final response violates the schema
 - **WHEN** the final response violates the schema
