@@ -1,32 +1,30 @@
 import SwiftUI
-import TrainingAdapters
 import TrainingApplication
 import TrainingDomain
 import TrainingInterface
-import TrainingRepositories
+import TrainingPresentation
 
 struct WorkoutSessionView: View {
-    let dependencies: TrainingDependencies
-    @EnvironmentObject private var audio: HoldAudioDelegate
+    @State private var model: WorkoutSessionModel
+    private var workout: OpenWorkout { model.workout }
+
+    init(presentation: WorkoutPresentation, workout: OpenWorkout, declinedProgressionFor: Binding<UUID?>) {
+        _model = State(initialValue: WorkoutSessionModel(presentation: presentation, workout: workout))
+        _declinedProgressionFor = declinedProgressionFor
+    }
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @WeightProgressionPreference private var progressionMode
-    @State var workout: OpenWorkout
-    @State private var actionError: LocalizedStringKey?
     @State private var discardID: UUID?
     @State private var confirmsFinish = false
-
     @State private var correcting: OpenWorkout.Rest?
-
     @State private var adjusting: ExercisePrescription?
-
-    @State private var summary: WorkoutSummary?
-    @State private var progression: (id: UUID, exerciseID: UUID, advice: ProgressionAdvice, loads: [ExerciseLoad])?
     @Binding var declinedProgressionFor: UUID?
 
     var body: some View {
-        if let summary {
-            FinishedWorkoutView(dependencies: dependencies, summary: summary) { dismiss() }
+        if let summary = model.summary {
+            FinishedWorkoutView(presentation: model.presentation, summary: summary) { dismiss() }
         } else {
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
                 training(at: timeline.date)
@@ -45,7 +43,7 @@ struct WorkoutSessionView: View {
                     WorkoutActiveHold(
                         exercise: set.exercise, setCount: set.count, equipment: set.equipment,
                         gymID: workout.prescription.gymID, timer: timer, date: date,
-                        perform: { control($0, set: set, revision: timer.revision) }
+                        perform: { model.control($0, set: set, revision: timer.revision) }
                     ) {
                         supersetContent(rest: nil)
                         sessionNotices
@@ -59,8 +57,8 @@ struct WorkoutSessionView: View {
                                 feedbackExercise: rest.feedbackTarget?.name,
                                 completedSet: rest.completedSetNumber,
                                 heading: transitionHeading,
-                                adjust: { adjustRest(rest, by: $0) },
-                                answer: { respondToRest(.answerRestFeedback(setID: rest.id, effort: $0)) },
+                                adjust: { model.perform(.adjustRest(setID: rest.id, adjustment: $0)) },
+                                answer: { model.perform(.answerRestFeedback(setID: rest.id, effort: $0)) },
                                 correct: { correcting = rest }
                             ) {
                                 setContent(set, rest: rest, at: date)
@@ -79,7 +77,7 @@ struct WorkoutSessionView: View {
                                 number: set.number, count: set.count,
                                 nextSupersetMember: workout.rest == nil && workout.transition == .nextSupersetMember)
                             supersetContent(rest: nil)
-                            if let progression, progression.exerciseID == startingID {
+                            if let progression = model.progression, progression.exerciseID == startingID {
                                 VStack(alignment: .leading, spacing: 12) {
                                     Text("Progression suggestion").font(.headline)
                                     switch progression.advice {
@@ -89,25 +87,14 @@ struct WorkoutSessionView: View {
                                     case .suggested(let suggestion):
                                         ProgressionFields(suggestion: suggestion, loads: progression.loads) {
                                             load, repetitions in
-                                            do {
-                                                let store = try dependencies.openStore()
-                                                try store.acceptProgressionSuggestion(
-                                                    suggestion, load: load, repetitions: repetitions,
-                                                    routineID: workout.prescription.routineID,
-                                                    exerciseID: set.exercise.id, sessionID: workout.id,
-                                                    clock: dependencies.clock, mode: progressionMode)
-                                                self.progression = nil
-                                                refresh()
-                                            } catch {
-                                                refresh()
-                                                loadProgression(for: startingID)
-                                                actionError = "Could not update workout"
-                                            }
+                                            model.accept(
+                                                suggestion, load: load, repetitions: repetitions,
+                                                exerciseID: set.exercise.id, mode: progressionMode)
                                         }.id(progression.id)
                                     }
                                     Button("Continue with current values") {
                                         declinedProgressionFor = set.exercise.id
-                                        self.progression = nil
+                                        model.clearProgression()
                                     }
                                 }
                                 .padding(18)
@@ -145,7 +132,7 @@ struct WorkoutSessionView: View {
                                     .disabled(workout.timer != nil)
                             }
                             Button("Show on Lock Screen", systemImage: "lock.rectangle") {
-                                SessionActivityController.shared.republish(workout.id)
+                                model.republish()
                             }
                             if HealthWorkoutController.shared.status == .running {
                                 Label("Health session active", systemImage: "heart")
@@ -159,46 +146,46 @@ struct WorkoutSessionView: View {
                 }
             }
             .sheet(item: $adjusting) { exercise in
-                WorkoutAdjustmentView(exercise: exercise, workout: workout) { action in
-                    try apply(action)
-                    if progression != nil { loadProgression(for: startingID) }
+                WorkoutAdjustmentView(exercise: exercise, model: model) { action in
+                    try model.apply(action)
+                    if model.progression != nil { loadProgression(for: startingID) }
                 }
             }
             .sheet(item: $correcting) { record in
                 SetCorrectionView(record: record) { performance in
-                    try apply(.correctSet(id: record.id, performance: performance))
+                    try model.apply(.correctSet(id: record.id, performance: performance))
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: activeTimer == nil ? nil : 0) {
                 if activeTimer == nil || next == nil { primaryAction(rest: rest, at: date) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .workoutControlPerformed)) { _ in refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: .workoutControlPerformed)) { _ in model.refresh() }
             .onChange(of: scenePhase, initial: true) {
                 if scenePhase == .active {
-                    refresh(startActivity: true)
-                    if summary == nil { HealthWorkoutController.shared.begin(workout.id) }
+                    model.refresh(startActivity: true)
                 }
             }
             .task(id: startingID) {
                 if declinedProgressionFor != startingID { declinedProgressionFor = nil }
                 loadProgression(for: startingID)
             }
-            .task(id: workout.timer?.exerciseEnd) {
-                guard let end = workout.timer?.exerciseEnd else { return }
+            .task(id: workout.nextBoundary) {
+                guard let end = workout.nextBoundary else { return }
                 try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
-                if !Task.isCancelled { refresh() }
+                if !Task.isCancelled { model.refresh() }
             }
             .modifier(
-                DiscardWorkoutConfirmation(operations: dependencies.workouts, sessionID: $discardID) { dismiss() }
+                DiscardWorkoutConfirmation(sessionID: $discardID, discard: model.discard)
             )
+            .onChange(of: model.shouldClose) { if model.shouldClose { dismiss() } }
             .confirmationDialog("Finish workout", isPresented: $confirmsFinish, titleVisibility: .visible) {
-                Button("Finish workout", action: finish)
+                Button("Finish workout", action: model.finish)
             } message: {
                 Text("Your completed sets will be kept.")
             }
             .alert(
-                actionError ?? "",
-                isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })
+                model.failure == .finish ? LocalizedStringKey("Could not finish workout") : "Could not update workout",
+                isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } })
             ) {
                 Button("OK") {}
             }
@@ -218,7 +205,7 @@ struct WorkoutSessionView: View {
     private var sessionNotices: some View {
         let activity = SessionActivityController.shared
         if activity.showingSession != workout.id {
-            Button("Show on Lock Screen") { Task { await activity.show(workout.id) } }
+            Button("Show on Lock Screen") { model.showActivity() }
             if activity.controlsUnavailable { Text("Lock Screen controls are unavailable.") }
         }
         switch HealthWorkoutController.shared.status {
@@ -227,7 +214,7 @@ struct WorkoutSessionView: View {
         default: EmptyView()
         }
         if activity.canRequestSounds {
-            Button("Enable workout sounds on Lock Screen") { Task { await activity.requestSounds() } }
+            Button("Enable workout sounds on Lock Screen") { model.requestSounds() }
         }
         if activity.cuesUnavailable { Text("Lock Screen sounds are unavailable. Check notification settings.") }
     }
@@ -238,7 +225,7 @@ struct WorkoutSessionView: View {
             WorkoutSetHeader(name: set.exercise.name, number: set.number, count: set.count)
             if rest != nil, let action = workout.postponeAction {
                 Spacer()
-                Button("Postpone") { respondToRest(action) }
+                Button("Postpone") { model.perform(action) }
                     .buttonStyle(.bordered)
             }
         }
@@ -284,52 +271,34 @@ struct WorkoutSessionView: View {
     }
 
     private func loadProgression(for exerciseID: UUID?) {
-        do {
-            guard let exerciseID, exerciseID != declinedProgressionFor,
-                let offer = try dependencies.openStore().progressionOffer(
-                    routineID: workout.prescription.routineID, exerciseID: exerciseID, sessionID: workout.id,
-                    clock: dependencies.clock, mode: progressionMode)
-            else {
-                progression = nil
-                return
-            }
-            if let progression, progression.exerciseID == exerciseID, progression.advice == offer.advice,
-                progression.loads == offer.loads
-            {
-                return
-            }
-            progression = (UUID(), exerciseID, offer.advice, offer.loads)
-        } catch {
-            progression = nil
-            actionError = "Could not update workout"
-        }
+        model.loadProgression(for: exerciseID == declinedProgressionFor ? nil : exerciseID, mode: progressionMode)
     }
 
     private func primaryAction(rest: OpenWorkout.Rest?, at date: Date) -> some View {
         Group {
             if let rest {
-                action("End rest") { adjustRest(rest, by: .end) }
+                action("End rest") { model.perform(.adjustRest(setID: rest.id, adjustment: .end)) }
             } else if let set = workout.nextSet {
                 if let timer = workout.timer {
                     VStack {
                         if timer.exerciseEnd == nil && timer.pausedSeconds == nil {
                             let sideStart = timer.sideNumber == 2 && timer.holdNumber == 1
                             action(sideStart ? "Start second side" : "Start next hold") {
-                                control(.start, set: set, revision: timer.revision)
+                                model.control(.start, set: set, revision: timer.revision)
                             }.disabled(date < (timer.holdAvailableAt ?? .distantPast))
                         } else if timer.pausedSeconds == nil {
-                            action("Pause") { control(.pause, set: set, revision: timer.revision) }
+                            action("Pause") { model.control(.pause, set: set, revision: timer.revision) }
                         } else {
-                            action("Resume") { control(.resume, set: set, revision: timer.revision) }
+                            action("Resume") { model.control(.resume, set: set, revision: timer.revision) }
                         }
                         if let duration = set.exercise.timedHolds?.first,
                             timer.canCancel(firstHoldDuration: TimeInterval(duration), at: date)
                         {
-                            Button("Cancel set") { control(.cancel, set: set, revision: timer.revision) }
+                            Button("Cancel set") { model.control(.cancel, set: set, revision: timer.revision) }
                                 .buttonStyle(.bordered)
                         }
                         Button {
-                            control(.complete, set: set, revision: timer.revision)
+                            model.control(.complete, set: set, revision: timer.revision)
                         } label: {
                             if set.exercise.perSide && timer.sideNumber == 1 {
                                 Text("Finish side early")
@@ -342,13 +311,15 @@ struct WorkoutSessionView: View {
                     }
                 } else if set.timedDuration != nil {
                     action("Start set") {
-                        control(.start, set: set, revision: workout.prescription.timerStartRevision ?? 0)
+                        model.control(.start, set: set, revision: workout.prescription.timerStartRevision ?? 0)
                     }
                 } else {
-                    action("Complete set") { complete(set) }
+                    action("Complete set") {
+                        model.perform(.logCurrentSet(exerciseID: set.exercise.id, number: set.number))
+                    }
                 }
             } else {
-                action("Finish workout", perform: finish)
+                action("Finish workout", perform: model.finish)
             }
         }
         .buttonStyle(.borderedProminent)
@@ -363,61 +334,6 @@ struct WorkoutSessionView: View {
         }
     }
 
-    private func apply(_ action: SessionCommand.Action) throws {
-        defer { refresh() }
-        try dependencies.workouts.apply(.init(sessionID: workout.id, action: action))
-    }
-
-    private func respondToRest(_ action: SessionCommand.Action) {
-        do { try apply(action) } catch SessionCommandError.restUnavailable {} catch {
-            actionError = "Could not update workout"
-        }
-    }
-
-    private func refresh(startActivity: Bool = false) {
-        do { try reload(startActivity: startActivity) } catch {
-            actionError = "Could not update workout"
-        }
-    }
-
-    private func reload(startActivity: Bool) throws {
-        let open = try dependencies.workouts.load()
-        audio.schedule(open?.countdownCues ?? [])
-        SessionActivityController.shared.refresh(startFor: startActivity ? workout.id : nil)
-        if let updated = open, updated.id == workout.id {
-            workout = updated
-            if updated.nextSet == nil && !updated.skippedExerciseIDs.isEmpty { dismiss() }
-        } else {
-            summary = try dependencies.openStore().workoutSummary(id: workout.id)
-        }
-    }
-
-    private func control(_ action: WorkoutAction, set: OpenWorkout.PendingSet, revision: Int) {
-        do {
-            try apply(
-                .controlTimer(
-                    exerciseID: set.exercise.id, number: set.number, expectedRevision: revision, action: action))
-        } catch {
-            actionError = "Could not update workout"
-        }
-    }
-
-    private func complete(_ set: OpenWorkout.PendingSet) {
-        do {
-            try apply(.logCurrentSet(exerciseID: set.exercise.id, number: set.number))
-        } catch { actionError = "Could not update workout" }
-    }
-
-    private func adjustRest(_ rest: OpenWorkout.Rest, by adjustment: RestAdjustment) {
-        do { try apply(.adjustRest(setID: rest.id, adjustment: adjustment)) } catch SessionCommandError.restUnavailable
-        {} catch { actionError = "Could not update workout" }
-    }
-
-    private func finish() {
-        do {
-            try apply(.finish)
-        } catch { actionError = "Could not finish workout" }
-    }
 }
 
 private struct ProgressionFields: View {
