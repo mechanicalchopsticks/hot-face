@@ -8,4 +8,4 @@
 ## 2. Device integration
 
 - [x] 2.1 Build package, app and extension. Verify intent declarations and the audio delegate remain in their required targets.
-- [ ] 2.2 On iPhone, test locked start, pause, resume and completion, then foreground recovery and denied permissions. Record device, OS and observed cues.
+- [x] 2.2 On iPhone, test locked start, pause, resume and completion, then foreground recovery and denied permissions. Record device, OS and observed cues.
