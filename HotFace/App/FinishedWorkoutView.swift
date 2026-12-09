@@ -1,11 +1,11 @@
 import SwiftUI
-import TrainingAdapters
 import TrainingDomain
 import TrainingInterface
+import TrainingPresentation
 import TrainingRepositories
 
 struct FinishedWorkoutView: View {
-    let dependencies: TrainingDependencies
+    let presentation: WorkoutPresentation
     @State var summary: WorkoutSummary
     let close: () -> Void
     @Environment(\.scenePhase) private var scenePhase
@@ -31,7 +31,7 @@ struct FinishedWorkoutView: View {
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: scenePhase, initial: true) {
                 guard scenePhase == .active else { return }
-                do { try dependencies.openStore().acknowledgeWorkoutSummary(id: summary.id) } catch { failed = true }
+                do { try presentation.acknowledge(summary.id) } catch { failed = true }
             }
             .navigationTitle("Workout summary")
             .toolbar { Button("Done", action: close) }
@@ -68,9 +68,7 @@ struct FinishedWorkoutView: View {
 
     private func rate(_ exerciseID: UUID, _ effort: Effort) {
         do {
-            try dependencies.workouts.apply(
-                .init(sessionID: summary.id, action: .rateFinished(exerciseID: exerciseID, effort: effort)))
-            summary = try dependencies.openStore().workoutSummary(id: summary.id)
+            summary = try presentation.rate(summary.id, exerciseID: exerciseID, effort: effort)
         } catch { failed = true }
     }
 }

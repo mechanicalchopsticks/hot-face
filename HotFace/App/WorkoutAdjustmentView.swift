@@ -2,13 +2,14 @@ import SwiftUI
 import TrainingApplication
 import TrainingDomain
 import TrainingInterface
+import TrainingPresentation
 import TrainingRepositories
 
 struct WorkoutAdjustmentView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State var exercise: ExercisePrescription
-    let workout: OpenWorkout
+    let model: WorkoutSessionModel
     let save: (SessionCommand.Action) throws -> Void
     @State private var canSaveAsUsual = false
     @State private var previous: ExercisePrescription?
@@ -128,14 +129,10 @@ struct WorkoutAdjustmentView: View {
             }
             .task {
                 do {
-                    let store = try TrainingStorage.openStore()
-                    gym = try store.gymCatalog().gyms.first { $0.id == workout.prescription.gymID }
-                    let routine = try store.routine(id: workout.prescription.routineID)
-                    canSaveAsUsual =
-                        routine?.plan.days.first { $0.id == workout.prescription.day.id }?.exercises.contains {
-                            $0.id == exercise.id
-                        } == true
-                    previous = try store.previousAdjustment(for: exercise.id, in: workout.prescription.routineID)
+                    let context = try model.adjustment(for: exercise.id)
+                    gym = context.gym
+                    canSaveAsUsual = context.canSaveAsUsual
+                    previous = context.previous
                 } catch { failed = true }
             }
             .alert("Could not update workout", isPresented: $failed) { Button("OK") {} }

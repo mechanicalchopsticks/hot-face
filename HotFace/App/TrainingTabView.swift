@@ -1,12 +1,13 @@
 import SwiftUI
-import TrainingAdapters
 import TrainingApplication
 import TrainingDomain
 import TrainingInterface
+import TrainingPresentation
 import TrainingRepositories
 
 struct TrainingTabView: View {
     let dependencies: TrainingDependencies
+    @EnvironmentObject private var audio: HoldAudioDelegate
     private enum Destination { case train, routines, history, settings }
     @State private var selectedTab = Destination.train
     @State private var newRoutineGymID: UUID?
@@ -14,7 +15,7 @@ struct TrainingTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Train", systemImage: "figure.strengthtraining.traditional", value: .train) {
-                ActiveRoutineView(dependencies: dependencies)
+                ActiveRoutineView(presentation: dependencies.presentation(audio: audio))
             }
             Tab("Routines", systemImage: "list.bullet.clipboard", value: .routines) {
                 RoutinesView(newRoutineGymID: $newRoutineGymID)
@@ -33,39 +34,34 @@ struct TrainingTabView: View {
 }
 
 private struct ActiveRoutineView: View {
-    let dependencies: TrainingDependencies
-
-    @EnvironmentObject private var audio: HoldAudioDelegate
+    @State private var model: TrainingFeatureModel
     @Environment(\.scenePhase) private var scenePhase
-    @State private var active: ManualRoutine?
-    @State private var cycle: RoutineCycle?
-    @State private var openWorkout: OpenWorkout?
+
+    init(presentation: WorkoutPresentation) {
+        _model = State(initialValue: TrainingFeatureModel(presentation: presentation))
+    }
+
     @State private var presentedWorkout: OpenWorkout?
     @State private var workoutEdit: WorkoutEdit?
     @State private var previewExercise: ExercisePrescription?
-    @State private var declinedProgressionFor: UUID?
-    @State private var updateFailed = false
     @State private var discardID: UUID?
     @State private var confirmsFinish = false
-    @State private var summary: WorkoutSummary?
-    @State private var finishFailed = false
-    @State private var loadFailed = false
-    @State private var startError: LocalizedStringKey?
 
     var body: some View {
+        @Bindable var model = model
         NavigationStack {
             Group {
-                if loadFailed {
+                if model.loadFailed {
                     ContentUnavailableView {
                         Label("Could not load routines", systemImage: "exclamationmark.triangle")
                     } actions: {
                         Button("Try again", action: reload)
                     }
-                } else if let openWorkout {
+                } else if let openWorkout = model.openWorkout {
                     let boundary = presentedWorkout == nil ? openWorkout.nextBoundary : nil
                     List {
                         SessionExerciseRows(workout: openWorkout, preview: { previewExercise = $0 }) { action in
-                            do { try apply(action, to: openWorkout.id) } catch { updateFailed = true }
+                            model.update(action, in: openWorkout.id)
                         }
                     }
                     .id(openWorkout.id)
@@ -74,7 +70,7 @@ private struct ActiveRoutineView: View {
                         {
                             ExercisePeekSheet(workout: openWorkout, exercise: exercise) { action in
                                 previewExercise = nil
-                                do { try apply(action, to: openWorkout.id) } catch { updateFailed = true }
+                                model.update(action, in: openWorkout.id)
                             }
                             .presentationDetents([.medium, .large])
                             .presentationDragIndicator(.visible)
@@ -85,7 +81,7 @@ private struct ActiveRoutineView: View {
                     .contentMargins(.top, 6, for: .scrollContent)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         Button {
-                            presentedWorkout = openWorkout
+                            presentedWorkout = model.resume()
                         } label: {
                             Label("Continue workout", systemImage: "play.fill")
                                 .font(.headline).frame(maxWidth: .infinity, minHeight: 31)
@@ -113,9 +109,9 @@ private struct ActiveRoutineView: View {
                         }
                         reload()
                     }
-                } else if let active, let cycle {
+                } else if let active = model.active, let cycle = model.cycle {
                     CycleDayList(routine: active, cycle: cycle) { day in
-                        start(day: day, routine: active, cycle: cycle)
+                        model.start(day: day)
                     }
                 } else {
                     EmptySectionContent(
@@ -124,9 +120,10 @@ private struct ActiveRoutineView: View {
                 }
             }
             .navigationDestination(item: $workoutEdit) { edit in
-                if let openWorkout {
-                    WorkoutEditDestination(edit: edit, workout: openWorkout) { action in
-                        try apply(action, to: openWorkout.id)
+                if let openWorkout = model.openWorkout {
+                    WorkoutEditDestination(edit: edit, workout: openWorkout, loadPlan: model.presentation.plan) {
+                        action in
+                        try model.apply(action, to: openWorkout.id)
                     }
                     .id(openWorkout.id)
                 }
@@ -134,30 +131,34 @@ private struct ActiveRoutineView: View {
             .navigationTitle("Train")
             .navigationBarTitleDisplayMode(.inline)
             .modifier(
-                DiscardWorkoutConfirmation(operations: dependencies.workouts, sessionID: $discardID, didDiscard: reload)
+                DiscardWorkoutConfirmation(sessionID: $discardID, discard: model.discard)
             )
             .confirmationDialog("Finish workout", isPresented: $confirmsFinish, titleVisibility: .visible) {
-                Button("Finish workout") { finishOpenWorkout() }
+                Button("Finish workout") { model.finish() }
             } message: {
                 Text("Your completed sets will be kept.")
             }
-            .sheet(item: $summary, onDismiss: reload) { value in
-                FinishedWorkoutView(dependencies: dependencies, summary: value) { summary = nil }
+            .sheet(item: $model.summary, onDismiss: reload) { value in
+                FinishedWorkoutView(presentation: model.presentation, summary: value) { model.summary = nil }
             }
-            .alert("Could not update workout", isPresented: $updateFailed) { Button("OK") {} }
-            .alert("Could not finish workout", isPresented: $finishFailed) { Button("OK") {} }
-            .sheet(item: $presentedWorkout, onDismiss: closeWorkoutScreen) { workout in
+            .alert("Could not update workout", isPresented: $model.updateFailed) { Button("OK") {} }
+            .alert("Could not finish workout", isPresented: $model.finishFailed) { Button("OK") {} }
+            .sheet(item: $presentedWorkout, onDismiss: model.close) { workout in
                 WorkoutSessionView(
-                    dependencies: dependencies, workout: workout, declinedProgressionFor: $declinedProgressionFor)
+                    presentation: model.presentation, workout: workout,
+                    declinedProgressionFor: $model.declinedProgressionFor)
             }
             .alert(
                 "Could not start workout",
-                isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } }),
-                presenting: startError
+                isPresented: Binding(get: { model.startError != nil }, set: { if !$0 { model.startError = nil } }),
+                presenting: model.startError
             ) { _ in
                 Button("OK") {}
             } message: { message in
-                Text(message)
+                switch message {
+                case .missingEquipment: Text("Assigned equipment was deleted. Choose a replacement.")
+                case .invalidSelection: Text("Check your routine and try again.")
+                }
             }
         }
         .onAppear(perform: reload)
@@ -188,69 +189,8 @@ private struct ActiveRoutineView: View {
         }
     }
 
-    private func closeWorkoutScreen() {
-        HealthWorkoutController.shared.end()
-        if let id = openWorkout?.id { SessionActivityController.shared.refresh(hideFor: id) }
-        reload()
-    }
-
-    private func apply(_ action: SessionCommand.Action, to sessionID: UUID) throws {
-        defer { reload() }
-        try dependencies.workouts.apply(.init(sessionID: sessionID, action: action)) {
-            SessionActivityController.shared.refresh()
-        }
-    }
-
-    private func finishOpenWorkout() {
-        guard let openWorkout else { return }
-        do {
-            defer { reload() }
-            try dependencies.workouts.apply(.init(sessionID: openWorkout.id, action: .finish)) {
-                audio.schedule([])
-                SessionActivityController.shared.refresh()
-            }
-            summary = try dependencies.openStore().workoutSummary(id: openWorkout.id)
-        } catch { finishFailed = true }
-    }
-
     private func reload() {
-        do {
-            let workout = try dependencies.workouts.load()
-            if openWorkout?.id != workout?.id || declinedProgressionFor != workout?.nextSet?.exercise.id {
-                declinedProgressionFor = nil
-            }
-            openWorkout = workout
-            if scenePhase == .active { audio.schedule(workout?.countdownCues ?? []) }
-            let needsRoutine = workout == nil && presentedWorkout == nil
-            if needsRoutine && summary == nil {
-                let store = try dependencies.openStore()
-                summary = try store.pendingWorkoutSummary()
-                let routine = try summary == nil ? store.activeRoutine() : nil
-                cycle = try routine.map { try store.currentCycle(for: $0.id) }
-                active = routine
-            } else {
-                cycle = nil
-                active = nil
-            }
-            loadFailed = false
-        } catch { loadFailed = true }
-    }
-
-    private func start(day: RoutineDay, routine: ManualRoutine, cycle: RoutineCycle) {
-        do {
-            let sessionID = UUID()
-            if try dependencies.workouts.start(
-                sessionID: sessionID, routineID: routine.id, gymID: routine.gymID, dayID: day.id, cycleID: cycle.id
-            ) == .applied {
-                SessionActivityController.shared.refresh(startFor: sessionID)
-            }
-            reload()
-        } catch SessionCommandError.missingEquipment {
-            startError = "Assigned equipment was deleted. Choose a replacement."
-        } catch {
-            reload()
-            startError = "Check your routine and try again."
-        }
+        model.reload(scheduleAudio: scenePhase == .active)
     }
 }
 
@@ -293,6 +233,7 @@ private struct WorkoutEditDestination: View {
     @Environment(\.locale) private var locale
     let edit: WorkoutEdit
     let workout: OpenWorkout
+    let loadPlan: (OpenWorkout) throws -> RoutinePlan?
     let apply: (SessionCommand.Action) throws -> Void
     @State private var plan: RoutinePlan?
     @State private var usual = false
@@ -322,7 +263,7 @@ private struct WorkoutEditDestination: View {
         .navigationTitle(edit.title)
         .task {
             do {
-                plan = try TrainingStorage.openStore().routine(id: workout.prescription.routineID)?.plan
+                plan = try loadPlan(workout)
                 failed = plan == nil
             } catch { failed = true }
         }
@@ -774,10 +715,8 @@ private struct SessionExerciseRows: View {
 }
 
 struct DiscardWorkoutConfirmation: ViewModifier {
-    let operations: WorkoutOperations
-    @EnvironmentObject private var audio: HoldAudioDelegate
     @Binding var sessionID: UUID?
-    let didDiscard: () -> Void
+    let discard: (UUID) throws -> Void
     @State private var failed = false
 
     func body(content: Content) -> some View {
@@ -789,12 +728,7 @@ struct DiscardWorkoutConfirmation: ViewModifier {
         ) { id in
             Button("Discard workout", role: .destructive) {
                 do {
-                    try operations.apply(.init(sessionID: id, action: .discard)) {
-                        audio.schedule([])
-                        if HealthWorkoutController.shared.workoutID == id { HealthWorkoutController.shared.end() }
-                        SessionActivityController.shared.refresh(hideFor: id)
-                    }
-                    didDiscard()
+                    try discard(id)
                 } catch { failed = true }
             }
             Button("Cancel", role: .cancel) {}

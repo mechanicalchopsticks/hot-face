@@ -10,7 +10,7 @@ let package = Package(
             name: "TrainingKit",
             targets: [
                 "TrainingDomain", "TrainingApplication", "TrainingRepositories", "TrainingAdapters",
-                "TrainingInterface",
+                "TrainingInterface", "TrainingPresentation",
             ])
     ],
     targets: [
@@ -21,6 +21,12 @@ let package = Package(
         .target(
             name: "TrainingInterface", dependencies: ["TrainingDomain"],
             resources: [.process("Localizable.xcstrings")]),
+        .target(
+            name: "TrainingPresentation",
+            dependencies: ["TrainingDomain", "TrainingApplication", "TrainingRepositories"]),
+        .testTarget(
+            name: "TrainingPresentationTests",
+            dependencies: ["TrainingPresentation", "TrainingApplication", "TrainingDomain", "TrainingRepositories"]),
         .testTarget(name: "TrainingInterfaceTests", dependencies: ["TrainingInterface", "TrainingDomain"]),
         .testTarget(name: "TrainingApplicationTests", dependencies: ["TrainingApplication", "TrainingDomain"]),
         .testTarget(name: "TrainingDomainTests", dependencies: ["TrainingDomain"]),
