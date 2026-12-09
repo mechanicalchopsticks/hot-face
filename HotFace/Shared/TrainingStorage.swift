@@ -61,6 +61,10 @@ struct TrainingDependencies {
         return clock.now
     }
 
+    var gyms: GymOperations {
+        GymOperations(catalogOperations: gymCatalog, open: { try openStore() })
+    }
+
     var routines: RoutineOperations {
         RoutineOperations(clock: clock, open: { try openStore() })
     }

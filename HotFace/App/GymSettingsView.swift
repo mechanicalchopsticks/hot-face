@@ -2,56 +2,17 @@ import SwiftUI
 import TrainingApplication
 import TrainingDomain
 import TrainingInterface
-import TrainingRepositories
-
-@Observable
-@MainActor
-private final class GymSettingsModel {
-    private(set) var catalog: GymCatalog?
-    private(set) var profiles: [GymCatalogProfile] = []
-    var catalogFailed = false
-    let operations: GymCatalogOperations
-    let workouts: WorkoutOperations
-    let openStore: () throws -> CoordinatedModelStore
-
-    init(
-        operations: GymCatalogOperations, workouts: WorkoutOperations,
-        openStore: @escaping () throws -> CoordinatedModelStore
-    ) {
-        self.operations = operations
-        self.workouts = workouts
-        self.openStore = openStore
-    }
-
-    func load() throws {
-        do {
-            profiles = try operations.profiles()
-            try operations.updateLinkedGyms()
-            catalogFailed = false
-        } catch { catalogFailed = true }
-        try refresh()
-    }
-
-    func refresh() throws {
-        try update { try $0.gymCatalog() }
-    }
-
-    func update(_ action: (CoordinatedModelStore) throws -> GymCatalog) throws {
-        catalog = try action(openStore())
-    }
-}
+import TrainingPresentation
 
 struct GymSettingsView: View {
     let startRoutine: (UUID) -> Void
+    let workouts: WorkoutOperations
     @State private var model: GymSettingsModel
 
-    init(
-        operations: GymCatalogOperations, workouts: WorkoutOperations,
-        openStore: @escaping () throws -> CoordinatedModelStore,
-        startRoutine: @escaping (UUID) -> Void
-    ) {
+    init(operations: GymOperations, workouts: WorkoutOperations, startRoutine: @escaping (UUID) -> Void) {
         self.startRoutine = startRoutine
-        _model = State(initialValue: GymSettingsModel(operations: operations, workouts: workouts, openStore: openStore))
+        self.workouts = workouts
+        _model = State(initialValue: GymSettingsModel(operations: operations))
     }
     @State private var addingGym = false
     @State private var path: [UUID] = []
@@ -142,7 +103,8 @@ struct GymSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: UUID.self) { gymID in
                 if let gym = model.catalog?.gyms.first(where: { $0.id == gymID }) {
-                    GymProfileView(gym: gym, startRoutine: startRoutine, model: model) { replacement in
+                    GymProfileView(gym: gym, startRoutine: startRoutine, workouts: workouts, model: model) {
+                        replacement in
                         path = []
                         if let replacement { startRoutine(replacement) }
                     }
@@ -152,11 +114,10 @@ struct GymSettingsView: View {
                 GymNameEditor(
                     title: "Add gym", profiles: model.profiles,
                     createProfile: { id in
-                        try model.operations.create(profileID: id)
-                        try model.refresh()
+                        try model.create(profileID: id)
                     }
                 ) { name in
-                    try model.update { try $0.createGym(name: name) }
+                    try model.apply(.create(name: name))
                 }
             }
             .task { load() }
@@ -175,7 +136,8 @@ struct GymSettingsView: View {
 
 private struct GymProfileView: View {
     enum Editor: Identifiable {
-        case name, deleteGym
+        case name
+        case deleteGym(GymDeletionPreview)
         case profile(GymLinkPreview)
         case inventory(GymInventory.Kind)
         case equipment(EquipmentDescription?)
@@ -195,6 +157,7 @@ private struct GymProfileView: View {
     let startRoutine: (UUID) -> Void
     @State private var openSessionID: UUID?
     @State private var confirmingSelection = false
+    let workouts: WorkoutOperations
     let model: GymSettingsModel
     @Environment(\.locale) private var locale
     @State private var editor: Editor?
@@ -232,8 +195,7 @@ private struct GymProfileView: View {
                         if link.importRules != nil { Label("Eligible for photo import", systemImage: "photo") }
                         Button("Unlink profile") {
                             do {
-                                try model.operations.unlink(gymID: gym.id)
-                                try model.refresh()
+                                try model.unlink(gymID: gym.id)
                             } catch { profileFailed = true }
                         }
                     }
@@ -242,7 +204,7 @@ private struct GymProfileView: View {
                             Button {
                                 do {
                                     editor = .profile(
-                                        try model.operations.preview(gymID: gym.id, profileID: profile.id))
+                                        try model.preview(gymID: gym.id, profileID: profile.id))
                                 } catch { profileFailed = true }
                             } label: {
                                 if gym.catalogLink?.linked == true {
@@ -302,8 +264,7 @@ private struct GymProfileView: View {
             Section {
                 Button("Delete gym", role: .destructive) {
                     do {
-                        try model.openStore().checkGymDeletion(gym.id)
-                        editor = .deleteGym
+                        editor = .deleteGym(try model.previewDeletion(gym.id))
                     } catch RoutineEditorError.openSession(let id) { openSessionID = id } catch {
                         deletionFailed = true
                     }
@@ -317,12 +278,10 @@ private struct GymProfileView: View {
             switch editor {
             case .profile(let review):
                 GymLinkReview(review: review, model: model)
-            case .deleteGym:
-                let replacements =
-                    model.catalog?.activeGymID == gym.id ? (model.catalog?.gyms ?? []).filter { $0.id != gym.id } : []
-                GymDeletionView(gym: gym, replacements: replacements) { replacement in
+            case .deleteGym(let preview):
+                GymDeletionView(gym: preview.gym, replacements: preview.replacements) { replacement in
                     do {
-                        try model.update { try $0.deleteGym(gym.id, replacingWith: replacement) }
+                        try model.confirmDeletion(preview, replacingWith: replacement)
                         self.editor = nil
                         didDelete(replacement)
                     } catch RoutineEditorError.openSession(let id) {
@@ -335,18 +294,18 @@ private struct GymProfileView: View {
                 }
             case .name:
                 GymNameEditor(title: "Rename gym", name: gym.name) { name in
-                    try model.update { try $0.renameGym(gym.id, name: name) }
+                    try model.apply(.rename(gym.id, name: name))
                 }
             case .inventory(let kind):
                 InventoryEditor(kind: kind, weights: gym.inventory[kind], locale: locale) { weights in
-                    try model.update { try $0.saveInventory(weights, for: kind, in: gym.id) }
+                    try model.apply(.saveInventory(weights, for: kind, in: gym.id))
                     self.editor = nil
                 }
             case .equipment(let existing):
                 EquipmentEditor(existing: existing, gymName: gym.name, locale: locale) { item in
-                    try model.update { try $0.saveEquipment(item, in: gym.id, updatingExisting: existing != nil) }
+                    try model.apply(.saveEquipment(item, in: gym.id, updatingExisting: existing != nil))
                 } onDelete: { id in
-                    try model.update { try $0.deleteEquipment(id, in: gym.id) }
+                    try model.apply(.deleteEquipment(id, in: gym.id))
                 }
             }
         }
@@ -355,7 +314,7 @@ private struct GymProfileView: View {
         } message: {
             Text("Your active routine will be archived. Start a new routine in the selected gym.")
         }
-        .resolveOpenSession($openSessionID, workouts: model.workouts)
+        .resolveOpenSession($openSessionID, workouts: workouts)
         .alert("Could not update gym profile", isPresented: $profileFailed) { Button("OK") {} }
         .alert("Could not delete gym", isPresented: $deletionFailed) { Button("OK") {} }
         .alert("Could not select gym", isPresented: $selectionFailed) {
@@ -381,7 +340,7 @@ private struct GymProfileView: View {
 
     private func selectGym() {
         do {
-            try model.update { try $0.selectGym(gym.id) }
+            try model.apply(.select(gym.id))
             startRoutine(gym.id)
         } catch RoutineEditorError.openSession(let id) {
             openSessionID = id
@@ -559,8 +518,7 @@ private struct GymLinkReview: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
                         do {
-                            try model.operations.confirm(review, choices: choices, replaceInventories: inventories)
-                            try model.refresh()
+                            try model.confirm(review, choices: choices, replaceInventories: inventories)
                             dismiss()
                         } catch { failed = true }
                     }
