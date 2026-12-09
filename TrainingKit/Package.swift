@@ -17,13 +17,15 @@ let package = Package(
         .target(name: "TrainingDomain"),
         .target(name: "TrainingApplication", dependencies: ["TrainingDomain"]),
         .target(name: "TrainingRepositories", dependencies: ["TrainingDomain", "TrainingApplication"]),
-        .target(name: "TrainingAdapters", dependencies: ["TrainingDomain"]),
+        .target(name: "TrainingAdapters", dependencies: ["TrainingDomain", "TrainingApplication"]),
         .target(
             name: "TrainingInterface", dependencies: ["TrainingDomain"],
             resources: [.process("Localizable.xcstrings")]),
         .target(
             name: "TrainingPresentation",
             dependencies: ["TrainingDomain", "TrainingApplication", "TrainingRepositories"]),
+        .testTarget(
+            name: "TrainingAdapterTests", dependencies: ["TrainingAdapters", "TrainingApplication", "TrainingDomain"]),
         .testTarget(
             name: "TrainingPresentationTests",
             dependencies: ["TrainingPresentation", "TrainingApplication", "TrainingDomain", "TrainingRepositories"]),

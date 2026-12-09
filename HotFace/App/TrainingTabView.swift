@@ -15,7 +15,9 @@ struct TrainingTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Train", systemImage: "figure.strengthtraining.traditional", value: .train) {
-                ActiveRoutineView(presentation: dependencies.presentation(audio: audio))
+                ActiveRoutineView(
+                    presentation: dependencies.presentation(
+                        audio: audio.schedule, activity: audio.activity, health: audio.health))
             }
             Tab("Routines", systemImage: "list.bullet.clipboard", value: .routines) {
                 RoutinesView(newRoutineGymID: $newRoutineGymID)

@@ -59,7 +59,9 @@
 		71000000000000000000009D /* FinishedWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71000000000000000000009C /* FinishedWorkoutView.swift */; };
 		A1000000000000000000009D /* WorkoutAdjustmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000009C /* WorkoutAdjustmentView.swift */; };
 		A56000000000000000000002 /* SessionActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56000000000000000000001 /* SessionActivity.swift */; };
+		C58A00000000000000000002 /* WorkoutNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58A00000000000000000001 /* WorkoutNotifications.swift */; };
 		A56000000000000000000003 /* SessionActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A56000000000000000000001 /* SessionActivity.swift */; };
+		C58A00000000000000000003 /* WorkoutNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58A00000000000000000001 /* WorkoutNotifications.swift */; };
 		B56000000000000000000002 /* HealthWorkoutController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B56000000000000000000001 /* HealthWorkoutController.swift */; };
 		C37892203B6E422BB34FE2F4 /* SupersetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D35B8D46EA45DC9A74106C /* SupersetEditor.swift */; };
 		FAB000000000000000000012 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAB000000000000000000011 /* HistoryView.swift */; };
@@ -163,6 +165,7 @@
 		80D35B8D46EA45DC9A74106C /* SupersetEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupersetEditor.swift; sourceTree = "<group>"; };
 		A1000000000000000000009C /* WorkoutAdjustmentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAdjustmentView.swift; sourceTree = "<group>"; };
 		A56000000000000000000001 /* SessionActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionActivity.swift; sourceTree = "<group>"; };
+		C58A00000000000000000001 /* WorkoutNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutNotifications.swift; sourceTree = "<group>"; };
 		B56000000000000000000001 /* HealthWorkoutController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWorkoutController.swift; sourceTree = "<group>"; };
 		FAB000000000000000000011 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		FAB000000000000000000021 /* PrescriptionChangesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrescriptionChangesView.swift; sourceTree = "<group>"; };
@@ -265,6 +268,7 @@
 				000000000000000000000050 /* ProbeSetStore.swift */,
 				000000000000000000000036 /* WorkoutControls.swift */,
 				A56000000000000000000001 /* SessionActivity.swift */,
+				C58A00000000000000000001 /* WorkoutNotifications.swift */,
 				000000000000000000000033 /* WorkoutIntent.swift */,
 				000000000000000000000022 /* Localizable.xcstrings */,
 				000000000000000000000023 /* InfoPlist.xcstrings */,
@@ -487,6 +491,7 @@
 				000000000000000000000051 /* ProbeSetStore.swift in Sources */,
 				000000000000000000000037 /* WorkoutControls.swift in Sources */,
 				A56000000000000000000002 /* SessionActivity.swift in Sources */,
+				C58A00000000000000000002 /* WorkoutNotifications.swift in Sources */,
 				000000000000000000000034 /* WorkoutIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -503,6 +508,7 @@
 				000000000000000000000052 /* ProbeSetStore.swift in Sources */,
 				000000000000000000000038 /* WorkoutControls.swift in Sources */,
 				A56000000000000000000003 /* SessionActivity.swift in Sources */,
+				C58A00000000000000000003 /* WorkoutNotifications.swift in Sources */,
 				000000000000000000000035 /* WorkoutIntent.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
