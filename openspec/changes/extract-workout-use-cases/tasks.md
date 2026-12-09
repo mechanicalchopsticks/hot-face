@@ -8,5 +8,5 @@
 ## 2. Implement adjustments, finish and discard. Verify partial history, retained ratings and discard semantics after reopening.
 
 - [x] 2.1 Caller parity
-- [ ] 2.2 Route app actions and SessionControlIntent through the same operations. Verify stale intent errors, refresh after failure and the preparation boundary on a locked phone.
+- [x] 2.2 Route app actions and SessionControlIntent through the same operations. Verify stale intent errors, refresh after failure and the preparation boundary on a locked phone.
 - [x] 2.3 Inject persistence failure and confirm no partial write or success effect. Retry a committed command and verify exactly one receipt and set.
