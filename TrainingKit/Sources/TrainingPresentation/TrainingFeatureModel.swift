@@ -36,9 +36,11 @@ public final class TrainingFeatureModel {
             if workout == nil && presentedID == nil && summary == nil {
                 let store = try presentation.open()
                 summary = try store.pendingWorkoutSummary()
-                if summary == nil, let routine = try store.activeRoutine() {
-                    cycle = try store.currentCycle(for: routine.id)
-                    active = routine
+                if summary == nil {
+                    let routines = RoutineOperations(clock: presentation.clock) { store }
+                    let selection = try routines.activeCycle()
+                    cycle = selection?.cycle
+                    active = selection?.routine
                 }
             }
             loadFailed = false

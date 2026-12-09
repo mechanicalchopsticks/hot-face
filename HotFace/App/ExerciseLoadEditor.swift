@@ -1,7 +1,8 @@
 import SwiftUI
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
-import TrainingRepositories
+import TrainingPresentation
 
 struct ExerciseLoadEditor: View {
     let exerciseName: String
@@ -10,32 +11,14 @@ struct ExerciseLoadEditor: View {
     let equipment: EquipmentDescription
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var count: Int
-    @State private var representation: ExerciseLoad.Representation
+    @State private var editor: ExerciseLoadEditorState
 
     init(exerciseName: String, load: Binding<PrescribedLoad>, gym: GymProfile, equipment: EquipmentDescription) {
         self.exerciseName = exerciseName
         self._load = load
         self.gym = gym
         self.equipment = equipment
-        let value = load.wrappedValue.value
-        _count = State(initialValue: value?.implementCount ?? 1)
-        let initial: ExerciseLoad.Representation
-        switch equipment.kind {
-        case .barbell, .plateLoadedMachine: initial = .perSide
-        case .dumbbell: initial = .perImplement
-        default: initial = .combined
-        }
-        _representation = State(initialValue: value?.representation ?? initial)
-    }
-
-    private var representations: [ExerciseLoad.Representation] {
-        switch equipment.kind {
-        case .dumbbell: [.perImplement, .combined]
-        case .barbell, .plateLoadedMachine:
-            equipment.baseWeight == nil ? [.perSide, .totalAdded] : [.perSide, .totalAdded, .includingEquipment]
-        default: [.combined]
-        }
+        _editor = State(initialValue: ExerciseLoadEditorState(load: load.wrappedValue, equipment: equipment))
     }
 
     var body: some View {
@@ -54,7 +37,7 @@ struct ExerciseLoadEditor: View {
                             Text("Undefined")
                         }
                     }.font(.largeTitle.bold().monospacedDigit())
-                    Text(representation.title).font(.subheadline.weight(.medium))
+                    Text(editor.representation.title).font(.subheadline.weight(.medium))
                 }
                 .padding(.vertical, 5)
                 .foregroundStyle(.white)
@@ -62,15 +45,22 @@ struct ExerciseLoadEditor: View {
             }
             Section {
                 if equipment.kind == .dumbbell {
-                    Picker("Dumbbells used", selection: Binding(get: { count }, set: changeCount)) {
+                    Picker(
+                        "Dumbbells used",
+                        selection: Binding(get: { editor.count }, set: { editor.changeCount($0, load: &load) })
+                    ) {
                         Text("1").tag(1)
                         Text("2").tag(2)
                     }
                 }
-                Picker("Load representation", selection: Binding(get: { representation }, set: changeRepresentation)) {
-                    ForEach(representations, id: \.self) { Text($0.title).tag($0) }
+                Picker(
+                    "Load representation",
+                    selection: Binding(
+                        get: { editor.representation }, set: { editor.changeRepresentation($0, load: &load) })
+                ) {
+                    ForEach(editor.representations, id: \.self) { Text($0.title).tag($0) }
                 }
-                if representations.contains(.totalAdded), equipment.baseWeight == nil {
+                if editor.representations.contains(.totalAdded), equipment.baseWeight == nil {
                     Text("Set the equipment’s base weight in Settings to see the total including equipment.")
                         .font(.footnote)
                 }
@@ -87,8 +77,8 @@ struct ExerciseLoadEditor: View {
             Section {
                 let options: [ExerciseLoad?] =
                     [nil]
-                    + gym.loadOptions(for: equipment.id, dumbbellCount: count)
-                    .compactMap { displayed($0, as: representation) }
+                    + gym.loadOptions(for: equipment.id, dumbbellCount: editor.count)
+                    .compactMap { editor.displayed($0, as: editor.representation) }
                 let columns = typeSize.isAccessibilitySize ? 1 : 2
                 ForEach(0..<((options.count + columns - 1) / columns), id: \.self) { row in
                     HStack(spacing: 8) {
@@ -145,32 +135,6 @@ struct ExerciseLoadEditor: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func displayed(_ value: ExerciseLoad, as target: ExerciseLoad.Representation) -> ExerciseLoad? {
-        let base = equipment.baseWeight.map { equipment.unit.converted($0, to: value.unit) }
-        return try? value.displayed(as: target, equipmentWeightInLoadUnit: base)
-    }
-
-    private func changeRepresentation(_ target: ExerciseLoad.Representation) {
-        if let current = load.value {
-            guard let converted = displayed(current, as: target) else { return }
-            replaceValue(converted)
-        }
-        representation = target
-    }
-
-    private func changeCount(_ newCount: Int) {
-        if let current = load.value {
-            guard var individual = displayed(current, as: .perImplement) else { return }
-            individual.implementCount = newCount
-            guard let converted = displayed(individual, as: representation) else { return }
-            replaceValue(converted)
-        }
-        count = newCount
-    }
-
-    private func replaceValue(_ value: ExerciseLoad) {
-        if case .estimated = load { load = .estimated(value) } else { load = .confirmed(value) }
-    }
 }
 
 extension ExerciseLoad.Representation {

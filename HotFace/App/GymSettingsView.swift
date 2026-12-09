@@ -11,10 +11,15 @@ private final class GymSettingsModel {
     private(set) var profiles: [GymCatalogProfile] = []
     var catalogFailed = false
     let operations: GymCatalogOperations
+    let workouts: WorkoutOperations
     let openStore: () throws -> CoordinatedModelStore
 
-    init(operations: GymCatalogOperations, openStore: @escaping () throws -> CoordinatedModelStore) {
+    init(
+        operations: GymCatalogOperations, workouts: WorkoutOperations,
+        openStore: @escaping () throws -> CoordinatedModelStore
+    ) {
         self.operations = operations
+        self.workouts = workouts
         self.openStore = openStore
     }
 
@@ -41,11 +46,12 @@ struct GymSettingsView: View {
     @State private var model: GymSettingsModel
 
     init(
-        operations: GymCatalogOperations, openStore: @escaping () throws -> CoordinatedModelStore,
+        operations: GymCatalogOperations, workouts: WorkoutOperations,
+        openStore: @escaping () throws -> CoordinatedModelStore,
         startRoutine: @escaping (UUID) -> Void
     ) {
         self.startRoutine = startRoutine
-        _model = State(initialValue: GymSettingsModel(operations: operations, openStore: openStore))
+        _model = State(initialValue: GymSettingsModel(operations: operations, workouts: workouts, openStore: openStore))
     }
     @State private var addingGym = false
     @State private var path: [UUID] = []
@@ -349,7 +355,7 @@ private struct GymProfileView: View {
         } message: {
             Text("Your active routine will be archived. Start a new routine in the selected gym.")
         }
-        .resolveOpenSession($openSessionID)
+        .resolveOpenSession($openSessionID, workouts: model.workouts)
         .alert("Could not update gym profile", isPresented: $profileFailed) { Button("OK") {} }
         .alert("Could not delete gym", isPresented: $deletionFailed) { Button("OK") {} }
         .alert("Could not select gym", isPresented: $selectionFailed) {

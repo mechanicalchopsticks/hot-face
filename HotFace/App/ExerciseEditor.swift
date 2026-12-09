@@ -1,7 +1,8 @@
 import SwiftUI
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
-import TrainingRepositories
+import TrainingPresentation
 
 struct ExerciseEditorLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -24,8 +25,7 @@ struct ExerciseEditor: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var editingName: Bool
-    @State private var creatingGroup = false
-    @State private var groupName = ""
+    @State private var editor = ExerciseEditorState()
 
     var body: some View {
         Form {
@@ -211,20 +211,17 @@ struct ExerciseEditor: View {
                 ForEach(day.groupNames, id: \.self) { Text(verbatim: $0).tag(Optional($0)) }
             }
             Button("Create group…") {
-                groupName = ""
-                creatingGroup = true
+                editor.beginGroup()
             }
             TextField("Variant (optional)", text: text($exercise.variant))
             TextField("Instructions (optional)", text: text($exercise.instructions), axis: .vertical)
             TextField("Station (optional)", text: text($exercise.station))
         }
-        .alert("Create group", isPresented: $creatingGroup) {
-            TextField("Group name", text: $groupName)
+        .alert("Create group", isPresented: $editor.creatingGroup) {
+            TextField("Group name", text: $editor.groupName)
             Button("Cancel", role: .cancel) {}
             Button("Save") {
-                if !groupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    day.assignGroup(groupName, to: exercise.id)
-                }
+                editor.saveGroup(for: exercise.id, in: &day)
             }
         }
         .navigationTitle("Exercise details")
@@ -443,14 +440,14 @@ private struct HistoricalLoadReview: View {
     @Binding var exercise: ExercisePrescription
     let sets: Int
     let locale: Locale
-    @State private var amount: String
+    @State private var weightInput: WeightInput
 
     init(previous: HistoricalLoad, exercise: Binding<ExercisePrescription>, sets: Int, locale: Locale) {
         self.previous = previous
         self._exercise = exercise
         self.sets = sets
         self.locale = locale
-        _amount = State(initialValue: TrainingDisplayFormat.editableWeight(previous.load.amount, locale: locale))
+        _weightInput = State(initialValue: WeightInput(previous.load.amount, locale: locale))
     }
 
     var body: some View {
@@ -530,7 +527,7 @@ private struct HistoricalLoadReview: View {
                 }
             }
             Section {
-                let weight = TrainingDisplayFormat.parseWeight(amount, locale: locale)
+                let weight = weightInput.value
                 Button {
                     if let weight {
                         exercise.load = previous.confirmed(amount: weight)
@@ -568,10 +565,10 @@ private struct HistoricalLoadReview: View {
 
     private var weightField: some View {
         HStack(spacing: 3) {
-            TextField("Weight", text: $amount)
+            TextField("Weight", text: $weightInput.text)
                 .keyboardType(.decimalPad).focused($editingWeight)
                 .accessibilityLabel("New weight").accessibilityValue(
-                    Text(verbatim: "\(amount) \(previous.load.unit.rawValue)"))
+                    Text(verbatim: "\(weightInput.text) \(previous.load.unit.rawValue)"))
             Text(verbatim: previous.load.unit.rawValue)
             Image(systemName: "pencil").font(.caption).foregroundStyle(.tint).accessibilityHidden(true)
         }

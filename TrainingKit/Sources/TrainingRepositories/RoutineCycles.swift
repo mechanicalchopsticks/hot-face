@@ -1,28 +1,17 @@
 import Foundation
 import SwiftData
+import TrainingApplication
 import TrainingDomain
 
 private typealias V1 = TrainingSchemaV1
 
-public struct RoutineCycle: Equatable, Sendable {
-    public let id: UUID
-    public let routineID: UUID
-    public let orderedDayIDs: [UUID]
-    public let completedDayIDs: [UUID]
-    public let skippedDayIDs: [UUID]
+public typealias RoutineCycle = TrainingApplication.RoutineCycle
 
-    public var availableDayIDs: [UUID] {
-        orderedDayIDs.filter { !completedDayIDs.contains($0) && !skippedDayIDs.contains($0) }
-    }
-
-    public var isComplete: Bool { availableDayIDs.isEmpty }
-
+extension RoutineCycle {
     fileprivate init(_ cycle: V1.Cycle) {
-        id = cycle.id
-        routineID = cycle.routineID
-        orderedDayIDs = cycle.orderedDayIDs
-        completedDayIDs = cycle.completedDayIDs
-        skippedDayIDs = cycle.skippedDayIDs
+        self.init(
+            id: cycle.id, routineID: cycle.routineID, orderedDayIDs: cycle.orderedDayIDs,
+            completedDayIDs: cycle.completedDayIDs, skippedDayIDs: cycle.skippedDayIDs)
     }
 }
 

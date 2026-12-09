@@ -350,9 +350,9 @@ final class RoutineEditorUITests: XCTestCase {
         editingList.name = "Grouped list in edit mode"
         add(editingList)
         let handle = curl.buttons["Reorder Curl"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        handle.press(
-            forDuration: 0.15, thenDragTo: firstRow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
-            withVelocity: .slow, thenHoldForDuration: 0.7)
+        // Keep the drag on the reorder handle and cross the first row's midpoint.
+        let destination = handle.withOffset(CGVector(dx: 0, dy: firstRow.frame.minY + 8 - curl.frame.midY))
+        handle.press(forDuration: 0.5, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.7)
         press("Done")
         XCTAssertLessThan(app.staticTexts["Curl"].frame.midY, app.staticTexts["Row"].frame.midY)
         swipeWorkoutRow("Curl", in: app)
@@ -902,8 +902,8 @@ final class RoutineEditorUITests: XCTestCase {
         openWorkoutListMenu(in: app)
         press("Finish workout")
         press("Finish workout")
-        press("Done")
-        press("History")
+        closeWorkoutSummary(in: app)
+        tap(app.tabBars.buttons["History"])
         tap(app.buttons["historySession"].firstMatch)
         XCTAssertTrue(app.staticTexts["Skipped"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["15 kg"].exists)
@@ -1120,13 +1120,6 @@ final class RoutineEditorUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         func press(_ title: String) { tap(button(title, in: app)) }
-        func closeSummary() {
-            let bar = app.navigationBars["Workout summary"]
-            let done = bar.buttons["Done"]
-            XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
-            done.tap()
-            XCTAssertTrue(bar.waitForNonExistence(timeout: 8), app.debugDescription)
-        }
         createDayWithExercises(in: app)
         activateDayAndOpenTrain(in: app)
         for session in 1...2 {
@@ -1138,8 +1131,11 @@ final class RoutineEditorUITests: XCTestCase {
             openWorkoutListMenu(in: app)
             press("Finish workout")
             press("Finish workout")
-            tap(app.buttons["Easy"].firstMatch)
-            closeSummary()
+            let easy = app.buttons["Easy"].firstMatch
+            XCTAssertTrue(easy.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
+            easy.tap()
+            XCTAssertTrue(easy.waitForNonExistence(timeout: 5), app.debugDescription)
+            closeWorkoutSummary(in: app)
         }
         press("Day 1")
         press("Continue workout")
@@ -1155,7 +1151,7 @@ final class RoutineEditorUITests: XCTestCase {
         openWorkoutListMenu(in: app)
         press("Finish workout")
         press("Finish workout")
-        closeSummary()
+        closeWorkoutSummary(in: app)
         press("Day 1")
         press("Continue workout")
         app.swipeUp()
@@ -1172,6 +1168,14 @@ final class RoutineEditorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Row"].exists)
         app.swipeUp()
         XCTAssertTrue(suggestion.waitForNonExistence(timeout: 5), app.debugDescription)
+    }
+
+    private func closeWorkoutSummary(in app: XCUIApplication) {
+        let bar = app.navigationBars["Workout summary"]
+        let done = bar.buttons["Done"]
+        XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
+        done.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 8), app.debugDescription)
     }
 
     private func createDayWithExercises(

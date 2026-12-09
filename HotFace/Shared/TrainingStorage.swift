@@ -13,13 +13,16 @@ enum TrainingStorage {
         return group.appendingPathComponent("Library/Application Support", isDirectory: true)
     }
 
-    static func storeFactory() -> TrainingStoreFactory {
+    static var testStoreID: UUID? {
         #if targetEnvironment(simulator)
-            let testStoreID = ProcessInfo.processInfo.environment["HOTFACE_UI_TEST_STORE_ID"].flatMap(
+            ProcessInfo.processInfo.environment["HOTFACE_UI_TEST_STORE_ID"].flatMap(
                 UUID.init(uuidString:))
         #else
-            let testStoreID: UUID? = nil
+            nil
         #endif
+    }
+
+    static func storeFactory() -> TrainingStoreFactory {
         return TrainingStoreFactory(applicationSupport: applicationSupportDirectory, testStoreID: testStoreID)
     }
 
@@ -44,6 +47,22 @@ struct TrainingDependencies {
                 return try GymCatalogProfile.decodeProfiles(from: Data(contentsOf: url))
             }, open: { try factory.open() })
         return Self(clock: SystemWorkoutClock(), openStore: factory.open, gymCatalog: catalog)
+    }
+
+    func routineNamingDate() -> Date {
+        #if targetEnvironment(simulator)
+            if TrainingStorage.testStoreID != nil,
+                let timestamp = ProcessInfo.processInfo.environment["HOTFACE_UI_TEST_ROUTINE_DATE"],
+                let date = try? Date(timestamp, strategy: .iso8601)
+            {
+                return date
+            }
+        #endif
+        return clock.now
+    }
+
+    var routines: RoutineOperations {
+        RoutineOperations(clock: clock, open: { try openStore() })
     }
 
     var workouts: WorkoutOperations {
