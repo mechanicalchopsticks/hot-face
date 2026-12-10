@@ -21,6 +21,8 @@
 		000000000000000000000037 /* WorkoutControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000036 /* WorkoutControls.swift */; };
 		000000000000000000000038 /* WorkoutControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000036 /* WorkoutControls.swift */; };
 		000000000000000000000041 /* HoldAudioProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000040 /* HoldAudioProbe.swift */; };
+		C79EE77D23E24237BD0661D2 /* WorkoutProbeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF5A5A3295A46EDB39BCC6B /* WorkoutProbeView.swift */; };
+		0B1718753AA04B0CBCA1BA3C /* HoldAudioDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E136A02F4FE4CDE9240B8E7 /* HoldAudioDelegate.swift */; };
 		000000000000000000000043 /* HoldTrial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000042 /* HoldTrial.swift */; };
 		000000000000000000000045 /* Sounds/firstHold.wav in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000044 /* Sounds/firstHold.wav */; };
 		000000000000000000000047 /* Sounds/holdPause.wav in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000046 /* Sounds/holdPause.wav */; };
@@ -49,6 +51,14 @@
 		000000000000000000000081 /* Tests/CatalogDeletionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000080 /* Tests/CatalogDeletionUITests.swift */; };
 		000000000000000000000092 /* Tests/BandColorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000091 /* Tests/BandColorUITests.swift */; };
 		000000000000000000000094 /* Tests/RoutineEditorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000093 /* Tests/RoutineEditorUITests.swift */; };
+		F87D766A4050487297623C1D /* Tests/LaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C56187DDE6444AA9F19AF8 /* Tests/LaunchUITests.swift */; };
+		FF129603DC5F45A9AFCF7E13 /* Tests/WorkoutSessionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AC26A94580D466E86B022B5 /* Tests/WorkoutSessionUITests.swift */; };
+		83EF65192508403692396CF3 /* Tests/SupersetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D44D50606504E16A8D840DD /* Tests/SupersetUITests.swift */; };
+		5F2B4EBC62A3494789CB6C38 /* Tests/WorkoutHistoryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D05E17231E44E899708C134 /* Tests/WorkoutHistoryUITests.swift */; };
+		395089EF066248AEBFA95B17 /* Tests/WorkoutListUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E86F9B6CDFC14171BAAF9EC3 /* Tests/WorkoutListUITests.swift */; };
+		5AD65997E79A44C985EA8DE2 /* Tests/ProgressionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33F184C2A1D4CC09852E685 /* Tests/ProgressionUITests.swift */; };
+		2FCC560A78D645FEB46DF729 /* Tests/GymSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D184F79E07024555A0772FDB /* Tests/GymSettingsUITests.swift */; };
+		A6A13E4FAFC6484BAC93301F /* Tests/WorkoutUITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9154B8145370469190C263B1 /* Tests/WorkoutUITestCase.swift */; };
 		00000000000000000000009D /* WorkoutSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000009C /* WorkoutSessionView.swift */; };
 		00000000000000000000009F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000009E /* Assets.xcassets */; };
 		0000000000000000000000A1 /* Sounds/sideComplete.wav in Resources */ = {isa = PBXBuildFile; fileRef = 0000000000000000000000A0 /* Sounds/sideComplete.wav */; };
@@ -130,6 +140,8 @@
 		000000000000000000000033 /* WorkoutIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutIntent.swift; sourceTree = "<group>"; };
 		000000000000000000000036 /* WorkoutControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutControls.swift; sourceTree = "<group>"; };
 		000000000000000000000040 /* HoldAudioProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldAudioProbe.swift; sourceTree = "<group>"; };
+		0CF5A5A3295A46EDB39BCC6B /* WorkoutProbeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutProbeView.swift; sourceTree = "<group>"; };
+		7E136A02F4FE4CDE9240B8E7 /* HoldAudioDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldAudioDelegate.swift; sourceTree = "<group>"; };
 		000000000000000000000042 /* HoldTrial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldTrial.swift; sourceTree = "<group>"; };
 		000000000000000000000044 /* Sounds/firstHold.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/firstHold.wav; sourceTree = "<group>"; };
 		000000000000000000000046 /* Sounds/holdPause.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/holdPause.wav; sourceTree = "<group>"; };
@@ -154,6 +166,14 @@
 		000000000000000000000082 /* HotFaceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HotFaceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000091 /* Tests/BandColorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/BandColorUITests.swift; sourceTree = "<group>"; };
 		000000000000000000000093 /* Tests/RoutineEditorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/RoutineEditorUITests.swift; sourceTree = "<group>"; };
+		86C56187DDE6444AA9F19AF8 /* Tests/LaunchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/LaunchUITests.swift; sourceTree = "<group>"; };
+		3AC26A94580D466E86B022B5 /* Tests/WorkoutSessionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/WorkoutSessionUITests.swift; sourceTree = "<group>"; };
+		9D44D50606504E16A8D840DD /* Tests/SupersetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/SupersetUITests.swift; sourceTree = "<group>"; };
+		8D05E17231E44E899708C134 /* Tests/WorkoutHistoryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/WorkoutHistoryUITests.swift; sourceTree = "<group>"; };
+		E86F9B6CDFC14171BAAF9EC3 /* Tests/WorkoutListUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/WorkoutListUITests.swift; sourceTree = "<group>"; };
+		B33F184C2A1D4CC09852E685 /* Tests/ProgressionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/ProgressionUITests.swift; sourceTree = "<group>"; };
+		D184F79E07024555A0772FDB /* Tests/GymSettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/GymSettingsUITests.swift; sourceTree = "<group>"; };
+		9154B8145370469190C263B1 /* Tests/WorkoutUITestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/WorkoutUITestCase.swift; sourceTree = "<group>"; };
 		00000000000000000000009C /* WorkoutSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSessionView.swift; sourceTree = "<group>"; };
 		00000000000000000000009E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0000000000000000000000A0 /* Sounds/sideComplete.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = Sounds/sideComplete.wav; sourceTree = "<group>"; };
@@ -255,6 +275,8 @@
 				000000000000000000000044 /* Sounds/firstHold.wav */,
 				000000000000000000000042 /* HoldTrial.swift */,
 				000000000000000000000040 /* HoldAudioProbe.swift */,
+				0CF5A5A3295A46EDB39BCC6B /* WorkoutProbeView.swift */,
+				7E136A02F4FE4CDE9240B8E7 /* HoldAudioDelegate.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -296,6 +318,14 @@
 				000000000000000000000080 /* Tests/CatalogDeletionUITests.swift */,
 				000000000000000000000091 /* Tests/BandColorUITests.swift */,
 				000000000000000000000093 /* Tests/RoutineEditorUITests.swift */,
+				86C56187DDE6444AA9F19AF8 /* Tests/LaunchUITests.swift */,
+				3AC26A94580D466E86B022B5 /* Tests/WorkoutSessionUITests.swift */,
+				9D44D50606504E16A8D840DD /* Tests/SupersetUITests.swift */,
+				8D05E17231E44E899708C134 /* Tests/WorkoutHistoryUITests.swift */,
+				E86F9B6CDFC14171BAAF9EC3 /* Tests/WorkoutListUITests.swift */,
+				B33F184C2A1D4CC09852E685 /* Tests/ProgressionUITests.swift */,
+				D184F79E07024555A0772FDB /* Tests/GymSettingsUITests.swift */,
+				9154B8145370469190C263B1 /* Tests/WorkoutUITestCase.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -486,6 +516,8 @@
 				000000000000000000000057 /* StorageTrialRunner.swift in Sources */,
 				000000000000000000000043 /* HoldTrial.swift in Sources */,
 				000000000000000000000041 /* HoldAudioProbe.swift in Sources */,
+				C79EE77D23E24237BD0661D2 /* WorkoutProbeView.swift in Sources */,
+				0B1718753AA04B0CBCA1BA3C /* HoldAudioDelegate.swift in Sources */,
 				000000000000000000000010 /* SampleSet.swift in Sources */,
 				000000000000000000000054 /* StorageTrial.swift in Sources */,
 				000000000000000000000051 /* ProbeSetStore.swift in Sources */,
@@ -520,6 +552,14 @@
 				000000000000000000000081 /* Tests/CatalogDeletionUITests.swift in Sources */,
 				000000000000000000000092 /* Tests/BandColorUITests.swift in Sources */,
 				000000000000000000000094 /* Tests/RoutineEditorUITests.swift in Sources */,
+				F87D766A4050487297623C1D /* Tests/LaunchUITests.swift in Sources */,
+				FF129603DC5F45A9AFCF7E13 /* Tests/WorkoutSessionUITests.swift in Sources */,
+				83EF65192508403692396CF3 /* Tests/SupersetUITests.swift in Sources */,
+				5F2B4EBC62A3494789CB6C38 /* Tests/WorkoutHistoryUITests.swift in Sources */,
+				395089EF066248AEBFA95B17 /* Tests/WorkoutListUITests.swift in Sources */,
+				5AD65997E79A44C985EA8DE2 /* Tests/ProgressionUITests.swift in Sources */,
+				2FCC560A78D645FEB46DF729 /* Tests/GymSettingsUITests.swift in Sources */,
+				A6A13E4FAFC6484BAC93301F /* Tests/WorkoutUITestCase.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
