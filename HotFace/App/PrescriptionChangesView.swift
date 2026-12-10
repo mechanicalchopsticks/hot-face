@@ -1,7 +1,7 @@
 import SwiftUI
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
-import TrainingRepositories
 
 struct PrescriptionChangesView: View {
     let changes: [PrescriptionHistoryEntry]

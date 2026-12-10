@@ -1,8 +1,8 @@
 import CoreTransferable
 import SwiftUI
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
-import TrainingRepositories
 import UniformTypeIdentifiers
 
 struct HistoryView: View {
@@ -10,8 +10,9 @@ struct HistoryView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var history: WorkoutHistory?
-    @State private var changes: [PrescriptionHistoryEntry] = []
+    let operations: HistoryOperations
+    let notes: NoteOperations
+    @State private var snapshot: HistorySnapshot?
     @State private var failed = false
     @State private var exportFiles: [ExportedCSV] = []
     @State private var exporting = false
@@ -23,7 +24,9 @@ struct HistoryView: View {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     if failed {
                         Button("Could not load history. Try again", action: reload)
-                    } else if let history {
+                    } else if let snapshot {
+                        let history = snapshot.history
+                        let changes = snapshot.changes
                         let layout =
                             typeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
@@ -39,6 +42,7 @@ struct HistoryView: View {
                             }
                             NavigationLink {
                                 HistoryNotesView(
+                                    operations: notes,
                                     scope: .history(
                                         Dictionary(uniqueKeysWithValues: history.sessions.map { ($0.id, $0.name) })))
                             } label: {
@@ -67,7 +71,7 @@ struct HistoryView: View {
             .toolbar {
                 Button("Export CSV", systemImage: "square.and.arrow.up") {
                     do {
-                        exportFiles = try TrainingStorage.openStore().exportHistoryCSV().map(ExportedCSV.init)
+                        exportFiles = try operations.exportCSV().map(ExportedCSV.init)
                         exporting = true
                     } catch { exportFailed = true }
                 }.accessibilityIdentifier("exportHistoryCSV")
@@ -104,7 +108,7 @@ struct HistoryView: View {
                 .accessibilityAddTraits(.isHeader).accessibilityIdentifier("historyDay")
             ForEach(sessions) { session in
                 NavigationLink {
-                    HistorySessionDetail(session: session)
+                    HistorySessionDetail(session: session, notes: notes)
                 } label: {
                     HistorySessionCard(session: session)
                 }
@@ -116,9 +120,7 @@ struct HistoryView: View {
 
     private func reload() {
         do {
-            let store = try TrainingStorage.openStore()
-            history = try store.workoutHistory()
-            changes = try store.prescriptionChanges()
+            snapshot = try operations.load()
             failed = false
         } catch { failed = true }
     }
@@ -212,13 +214,14 @@ private struct SessionHeading: View {
 
 private struct HistorySessionDetail: View {
     let session: WorkoutSummary
+    let notes: NoteOperations
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 SessionHeading(session: session)
                 NavigationLink {
-                    HistoryNotesView(scope: .session(session))
+                    HistoryNotesView(operations: notes, scope: .session(session))
                 } label: {
                     HStack {
                         Label("Session notes", systemImage: "note.text")

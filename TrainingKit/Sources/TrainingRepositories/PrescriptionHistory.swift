@@ -1,23 +1,9 @@
 import Foundation
 import SwiftData
+import TrainingApplication
 import TrainingDomain
 
-public struct PrescriptionHistoryEntry: Identifiable, Sendable {
-    public enum Equipment: Equatable, Sendable {
-        case generic(EquipmentDescription.Kind)
-        case named(String)
-        case unavailable(UUID)
-    }
-
-    public let previousEquipment: Equipment?
-    public let updatedEquipment: Equipment?
-    public let id: UUID
-    public let routineID: UUID
-    public let date: Date
-    public let origin: String
-    public let previous: ExercisePrescription?
-    public let updated: ExercisePrescription?
-}
+public typealias PrescriptionHistoryEntry = TrainingApplication.PrescriptionHistoryEntry
 
 extension CoordinatedModelStore {
     public func prescriptionChanges() throws -> [PrescriptionHistoryEntry] {

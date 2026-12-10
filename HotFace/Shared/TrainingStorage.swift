@@ -25,10 +25,6 @@ enum TrainingStorage {
     static func storeFactory() -> TrainingStoreFactory {
         return TrainingStoreFactory(applicationSupport: applicationSupportDirectory, testStoreID: testStoreID)
     }
-
-    static func openStore() throws -> CoordinatedModelStore {
-        try storeFactory().open()
-    }
 }
 
 struct TrainingDependencies {
@@ -59,6 +55,14 @@ struct TrainingDependencies {
             }
         #endif
         return clock.now
+    }
+
+    var notes: NoteOperations {
+        NoteOperations(clock: clock, open: { try openStore() })
+    }
+
+    var history: HistoryOperations {
+        HistoryOperations(open: { try openStore() })
     }
 
     var gyms: GymOperations {

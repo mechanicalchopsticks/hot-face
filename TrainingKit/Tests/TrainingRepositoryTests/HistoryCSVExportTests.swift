@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TrainingApplication
 import TrainingDomain
 import TrainingRepositories
 
@@ -40,10 +41,28 @@ struct HistoryCSVExportTests {
         note.update("control, \"sí\"\r\nsegunda línea")
         try store.saveNote(note)
 
-        let files = try store.exportHistoryCSV()
+        let operations = HistoryOperations { CoordinatedModelStore(trainingDirectory: directory) }
+        let snapshot = try operations.load()
+        #expect(snapshot.history.sessions.map(\.id) == [id])
+        let files = try operations.exportCSV()
         #expect(try CoordinatedModelStore(trainingDirectory: directory).exportHistoryCSV() == files)
         let csv = Dictionary(uniqueKeysWithValues: files.map { ($0.name, String(decoding: $0.data, as: UTF8.self)) })
-        #expect(Set(csv.keys) == ["sessions.csv", "exercises.csv", "sets.csv", "changes.csv", "notes.csv"])
+        let loadColumns = "load_amount,load_unit,load_representation,implement_count"
+        let prescriptionColumns =
+            "exercise_id,exercise_name,equipment_id,station,exercise_group,variant,band_color,"
+            + "instructions,set_count,segments,per_side,load_status," + loadColumns
+        let headers = [
+            "sessions.csv": "session_id,started_at,finished_at,duration_seconds,status,gym_id,gym_name,"
+                + "routine_id,routine_name,routine_revision,day_id,day_name",
+            "exercises.csv": "session_id,position,equipment_name,equipment_station,skipped,effort,"
+                + prescriptionColumns,
+            "sets.csv":
+                "session_id,exercise_id,set_number,set_id,performed_at,status,segments,second_side_segments,per_side,"
+                + loadColumns,
+            "changes.csv": "change_id,routine_id,changed_at,origin,stage," + prescriptionColumns,
+            "notes.csv": "note_id,created_at,session_id,exercise_id,text",
+        ]
+        #expect(csv.mapValues { $0.components(separatedBy: "\r\n")[0] } == headers)
         let sessions = try #require(csv["sessions.csv"])
         #expect(
             sessions.contains(
@@ -65,7 +84,7 @@ struct HistoryCSVExportTests {
         #expect(rows[4][3].isEmpty && rows[4][5] == "unperformed")
         #expect(rows[5][1] == skip.id.uuidString && rows[5][5] == "skipped")
         let changes = try #require(csv["changes.csv"])
-        let change = try #require(store.prescriptionChanges().first)
+        let change = try #require(snapshot.changes.first)
         let key = "\(change.id.uuidString),\(routine.id.uuidString),1970-01-01T00:03:20.000Z,routine,"
         #expect(changes.contains(key + "previous,\(press.id.uuidString),Press"))
         #expect(changes.contains(key + "final,\(press.id.uuidString),Press"))

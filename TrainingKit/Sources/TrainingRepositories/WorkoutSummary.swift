@@ -3,34 +3,9 @@ import SwiftData
 import TrainingApplication
 import TrainingDomain
 
-public struct WorkoutSummary: Identifiable, Sendable {
-    public struct RecordedSet: Identifiable, Sendable {
-        public let id: UUID
-        let sessionID: UUID
-        let exerciseID: UUID
-        public let performedAt: Date
-        public let number: Int
-        public let performance: SetPerformance
-    }
+public typealias WorkoutSummary = TrainingApplication.WorkoutSummary
 
-    public struct Exercise: Identifiable, Sendable {
-        public var id: UUID { prescription.id }
-        public let prescription: ExercisePrescription
-        public let sets: [RecordedSet]
-        public let effort: Effort?
-        public let skipped: Bool
-        public var unperformed: Int { max(0, (prescription.sets ?? 0) - sets.count) }
-    }
-
-    public let id: UUID
-    public let snapshot: SessionPrescription
-    public let startedAt: Date
-    public var duration: TimeInterval { finishedAt.timeIntervalSince(startedAt) }
-    public var name: String { snapshot.day.name }
-    public let finishedAt: Date
-    public let partial: Bool
-    public let exercises: [Exercise]
-
+extension WorkoutSummary {
     init(session: TrainingSchemaV1.Session, context: ModelContext) throws {
         let sessionID = session.id
         let sets = try context.fetch(
@@ -46,13 +21,9 @@ public struct WorkoutSummary: Identifiable, Sendable {
         throws
     {
         guard let finished = session.finishedAt else { throw SessionCommandError.sessionNotFound }
-        id = session.id
-        finishedAt = finished
-        startedAt = session.startedAt
-        partial = session.isPartial
-        snapshot = try session.prescription
+        let snapshot = try session.prescription
         let grouped = Dictionary(grouping: sets, by: \.exerciseID)
-        exercises = try snapshot.day.exercises.map { exercise in
+        let exercises = try snapshot.day.exercises.map { exercise in
             try Exercise(
                 prescription: exercise,
                 sets: grouped[exercise.id, default: []].map {
@@ -62,6 +33,9 @@ public struct WorkoutSummary: Identifiable, Sendable {
                 }, effort: ratings.first { $0.exerciseID == exercise.id }?.effort,
                 skipped: session.skippedExerciseIDs.contains(exercise.id))
         }
+        self.init(
+            id: session.id, snapshot: snapshot, startedAt: session.startedAt, finishedAt: finished,
+            partial: session.isPartial, exercises: exercises)
     }
 }
 

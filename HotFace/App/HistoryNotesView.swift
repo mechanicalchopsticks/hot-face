@@ -1,5 +1,5 @@
 import SwiftUI
-import TrainingRepositories
+import TrainingApplication
 
 struct HistoryNotesView: View {
     enum Scope {
@@ -7,6 +7,7 @@ struct HistoryNotesView: View {
         case session(WorkoutSummary)
     }
 
+    let operations: NoteOperations
     let scope: Scope
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
@@ -37,9 +38,9 @@ struct HistoryNotesView: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(sessionID == nil ? "Notes" : "Session notes")
-        .toolbar { Button("Add note", systemImage: "plus") { editor = NoteEdit(date: .now, sessionID: sessionID) } }
+        .toolbar { Button("Add note", systemImage: "plus") { editor = operations.draft(sessionID: sessionID) } }
         .onAppear(perform: reload)
-        .sheet(item: $editor, onDismiss: reload) { edit in HistoryNoteEditor(edit: edit) }
+        .sheet(item: $editor, onDismiss: reload) { edit in HistoryNoteEditor(edit: edit, save: operations.save) }
     }
 
     private var dayGroups: some View {
@@ -85,7 +86,7 @@ struct HistoryNotesView: View {
 
     private func reload() {
         do {
-            notes = try TrainingStorage.openStore().notes(sessionID: sessionID)
+            notes = try operations.load(sessionID: sessionID)
             failed = false
         } catch { failed = true }
     }
@@ -94,6 +95,7 @@ struct HistoryNotesView: View {
 private struct HistoryNoteEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var edit: NoteEdit
+    let save: (NoteEdit) throws -> Void
     @State private var failed = false
 
     var body: some View {
@@ -123,7 +125,7 @@ private struct HistoryNoteEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         do {
-                            try TrainingStorage.openStore().saveNote(edit)
+                            try save(edit)
                             dismiss()
                         } catch { failed = true }
                     }.disabled(!edit.canSave)

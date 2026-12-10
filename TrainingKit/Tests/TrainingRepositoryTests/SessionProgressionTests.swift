@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+import TrainingApplication
 import TrainingDomain
 import TrainingRepositories
 
@@ -39,21 +40,34 @@ struct SessionProgressionTests {
         try f.rateEasy()
         let offer = try #require(try f.suggestion())
         let load = try #require(f.exercise.load.value)
+        func reopen() -> CoordinatedModelStore { CoordinatedModelStore(trainingDirectory: f.directory) }
+        let progression = ProgressionOperations(clock: Fixture.Clock(300), open: reopen)
+        let history = HistoryOperations(open: reopen)
+        #expect(
+            try progression.offer(routineID: f.routine.id, exerciseID: f.exercise.id, mode: .conservative)?.advice
+                == .suggested(offer))
         func accept() throws {
-            try f.store.acceptProgressionSuggestion(
+            try progression.accept(
                 offer, load: load, repetitions: 10, routineID: f.routine.id, exerciseID: f.exercise.id,
-                clock: Fixture.Clock(300))
+                mode: .conservative)
         }
         try accept()
         #expect(try f.suggestion() == nil)
         #expect(throws: WeightSuggestionError.suggestionChanged) { try accept() }
-        let changes = try f.store.prescriptionChanges()
+        let balance = try reopen().withContext { context in
+            try context.fetch(FetchDescriptor<TrainingSchemaV1.Progression>()).first?.balance
+        }
+        #expect(balance == 0)
+        let changes = try history.load().changes
         #expect(changes.count == 1)
         let entry = try #require(changes.first)
         #expect(entry.previous == entry.updated)
         #expect(entry.date == Fixture.Clock(300).now && entry.origin == "suggestion.prepareIncrease")
-        let csv = try #require(f.store.exportHistoryCSV().first { $0.name == "changes.csv" })
-        #expect(String(decoding: csv.data, as: UTF8.self).components(separatedBy: entry.id.uuidString).count == 3)
+        let csv = try #require(history.exportCSV().first { $0.name == "changes.csv" })
+        let rows = String(decoding: csv.data, as: UTF8.self).split(whereSeparator: \.isNewline).dropFirst()
+        #expect(rows.count == 2)
+        #expect(rows.allSatisfy { $0.hasPrefix(entry.id.uuidString + ",") })
+        #expect(rows.compactMap { $0.components(separatedBy: ",").dropFirst(4).first } == ["previous", "final"])
     }
 
     @Test func editorRecordsNewAndRemovedExerciseIDs() throws {
@@ -297,15 +311,15 @@ private struct Fixture {
     func offer(in session: UUID, at time: TimeInterval = 100, mode: WeightProgressionMode = .conservative) throws
         -> ProgressionAdvice?
     {
-        try store.progressionOffer(
-            routineID: routine.id, exerciseID: exercise.id, sessionID: session, clock: Clock(time), mode: mode)?.advice
+        try ProgressionOperations(clock: Clock(time), open: { store }).offer(
+            routineID: routine.id, exerciseID: exercise.id, sessionID: session, mode: mode)?.advice
     }
 
     func accept(_ suggestion: WeightSuggestion, in session: UUID? = nil, mode: WeightProgressionMode = .conservative)
         throws
     {
-        try store.acceptProgressionSuggestion(
+        try ProgressionOperations(clock: Clock(), open: { store }).accept(
             suggestion, load: suggestion.load, repetitions: suggestion.repetitions,
-            routineID: routine.id, exerciseID: exercise.id, sessionID: session, clock: Clock(), mode: mode)
+            routineID: routine.id, exerciseID: exercise.id, sessionID: session, mode: mode)
     }
 }

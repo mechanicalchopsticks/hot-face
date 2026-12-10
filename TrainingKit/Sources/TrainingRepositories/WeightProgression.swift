@@ -1,12 +1,11 @@
 import Foundation
 import SwiftData
+import TrainingApplication
 import TrainingDomain
 
-public enum WeightSuggestionError: Error {
-    case suggestionChanged, invalidAdjustment
-}
+public typealias WeightSuggestionError = TrainingApplication.WeightSuggestionError
 
-extension CoordinatedModelStore {
+extension CoordinatedModelStore: ProgressionManaging {
     public func suggestedWeightIncrease(routineID: UUID, exerciseID: UUID, mode: WeightProgressionMode = .conservative)
         throws -> WeightSuggestion?
     {

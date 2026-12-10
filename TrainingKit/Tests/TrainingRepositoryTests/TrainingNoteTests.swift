@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import TrainingApplication
+import TrainingDomain
 import TrainingRepositories
 
 struct TrainingNoteTests {
@@ -13,13 +15,16 @@ struct TrainingNoteTests {
             Bundle.module.url(forResource: "closed-session-v2", withExtension: "store", subdirectory: "Fixtures"))
         try FileManager.default.copyItem(at: fixture, to: directory.appendingPathComponent("training.store"))
         let session = try #require(try reopen().workoutHistory().sessions.first)
-        var newNote = NoteEdit(date: date, sessionID: session.id)
+        struct Clock: WorkoutClock { let now: Date }
+        let notes = NoteOperations(clock: Clock(now: date), open: reopen)
+        var newNote = notes.draft(sessionID: session.id)
         let first = "  Más control\nmañana. "
         newNote.update(first)
-        try reopen().saveNote(newNote)
-        try reopen().saveNote(newNote)
-        let savedNotes = try reopen().notes(sessionID: session.id)
+        try notes.save(newNote)
+        try notes.save(newNote)
+        let savedNotes = try notes.load(sessionID: session.id)
         #expect(savedNotes.count == 1)
+        #expect(try notes.load(sessionID: UUID()).isEmpty)
         let saved = try #require(savedNotes.first)
         #expect(saved.date == date && saved.text == first)
         var edit = NoteEdit(note: saved)
@@ -34,19 +39,19 @@ struct TrainingNoteTests {
         #expect(edit.text == "Second")
         edit.update("Final")
         #expect(!edit.canRedo)
-        #expect(try reopen().notes().first?.text == first)
-        try reopen().saveNote(edit)
+        #expect(try notes.load().first?.text == first)
+        try notes.save(edit)
         var stale = NoteEdit(note: saved)
         stale.update("Stale")
-        #expect(throws: NoteEditError.changedSinceOpening) { try reopen().saveNote(stale) }
-        let final = try #require(try reopen().notes().first)
+        #expect(throws: NoteEditError.changedSinceOpening) { try notes.save(stale) }
+        let final = try #require(try notes.load().first)
         var deletion = NoteEdit(note: final)
         #expect(!deletion.canUndo && final.text == "Final" && final.date == date)
         deletion.update(nil)
         deletion.undo()
         deletion.redo()
-        try reopen().saveNote(deletion)
-        try reopen().saveNote(deletion)
-        #expect(try reopen().notes().isEmpty)
+        try notes.save(deletion)
+        try notes.save(deletion)
+        #expect(try notes.load().isEmpty)
     }
 }

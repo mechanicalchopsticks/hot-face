@@ -25,7 +25,7 @@ struct TrainingTabView: View {
                     workouts: dependencies.workouts, namingDate: dependencies.routineNamingDate)
             }
             Tab("History", systemImage: "clock", value: .history) {
-                HistoryView()
+                HistoryView(operations: dependencies.history, notes: dependencies.notes)
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
                 GymSettingsView(
