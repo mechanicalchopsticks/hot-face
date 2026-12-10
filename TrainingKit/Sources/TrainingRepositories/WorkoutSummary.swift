@@ -3,8 +3,6 @@ import SwiftData
 import TrainingApplication
 import TrainingDomain
 
-public typealias WorkoutSummary = TrainingApplication.WorkoutSummary
-
 extension WorkoutSummary {
     init(session: TrainingSchemaV1.Session, context: ModelContext) throws {
         let sessionID = session.id

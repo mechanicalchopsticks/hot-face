@@ -3,8 +3,6 @@ import SwiftData
 import TrainingApplication
 import TrainingDomain
 
-public typealias WeightSuggestionError = TrainingApplication.WeightSuggestionError
-
 extension CoordinatedModelStore: ProgressionManaging {
     public func suggestedWeightIncrease(routineID: UUID, exerciseID: UUID, mode: WeightProgressionMode = .conservative)
         throws -> WeightSuggestion?

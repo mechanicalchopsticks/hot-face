@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import TrainingApplication
 import TrainingDomain
 import TrainingRepositories
 

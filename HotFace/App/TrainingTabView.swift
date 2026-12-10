@@ -3,7 +3,6 @@ import TrainingApplication
 import TrainingDomain
 import TrainingInterface
 import TrainingPresentation
-import TrainingRepositories
 
 struct TrainingTabView: View {
     let dependencies: TrainingDependencies

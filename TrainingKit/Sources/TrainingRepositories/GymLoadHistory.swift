@@ -3,9 +3,6 @@ import SwiftData
 import TrainingApplication
 import TrainingDomain
 
-public typealias HistoricalLoad = TrainingApplication.HistoricalLoad
-public typealias GymLoadHistory = TrainingApplication.GymLoadHistory
-
 extension CoordinatedModelStore {
     public func loadHistory(in gymID: UUID) throws -> GymLoadHistory {
         try withContext { context in

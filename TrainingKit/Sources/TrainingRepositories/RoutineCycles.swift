@@ -5,8 +5,6 @@ import TrainingDomain
 
 private typealias V1 = TrainingSchemaV1
 
-public typealias RoutineCycle = TrainingApplication.RoutineCycle
-
 extension RoutineCycle {
     fileprivate init(_ cycle: V1.Cycle) {
         self.init(

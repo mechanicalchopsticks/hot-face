@@ -3,7 +3,6 @@ import TrainingApplication
 import TrainingDomain
 import TrainingInterface
 import TrainingPresentation
-import TrainingRepositories
 
 struct WorkoutAdjustmentView: View {
     @Environment(\.dismiss) private var dismiss
