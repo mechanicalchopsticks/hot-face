@@ -1,6 +1,6 @@
 # TrainingKit architecture
 
-Run `python3 TrainingKit/Checks/architecture.py` from the repository root with Xcode selected. CI checks declared production dependencies in the SwiftPM manifest and imports in source files, including conditional imports. Tests may import the modules they exercise.
+Run `python3 TrainingKit/Checks/architecture.py` from the repository root with Xcode selected. CI checks declared production dependencies in the SwiftPM manifest and imports in source files, including conditional imports. The check parses Swift with the selected Xcode toolchain so comments and string contents do not count as imports or storage references. Tests may import the modules they exercise.
 
 | Module | Allowed direct TrainingKit dependencies | Responsibility |
 | --- | --- | --- |
