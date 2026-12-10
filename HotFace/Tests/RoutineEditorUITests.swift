@@ -182,6 +182,11 @@ final class RoutineEditorUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["HOTFACE_UI_TEST_STORE_ID"] = UUID().uuidString
         func press(_ title: String) { tap(button(title, in: app)) }
+        func completeSet() {
+            let complete = button("Complete set", in: app)
+            XCTAssertTrue(complete.wait(for: \.isHittable, toEqual: true, timeout: 8), app.debugDescription)
+            complete.tap()
+        }
         func reveal(_ element: XCUIElement) {
             for _ in 0..<5 where !element.isHittable { app.swipeUp() }
             XCTAssertTrue(element.isHittable, app.debugDescription)
@@ -231,9 +236,9 @@ final class RoutineEditorUITests: XCTestCase {
             press("Day 1")
             press("Continue workout")
             if session == 1 { allowWorkoutAccessIfRequested(app) }
-            press("Complete set")
-            if button("End rest", in: app).exists { press("End rest") }
-            press("Complete set")
+            completeSet()
+            press("End rest")
+            completeSet()
             for _ in 0..<2 {
                 let easy = app.buttons["Easy"].firstMatch
                 reveal(easy)
@@ -250,8 +255,8 @@ final class RoutineEditorUITests: XCTestCase {
             XCTAssertTrue(app.steppers["\(reps) reps"].exists)
         }
         checkOffer(load: "50 lb", reps: 12)
-        press("Complete set")
-        if button("End rest", in: app).exists { press("End rest") }
+        completeSet()
+        press("End rest")
         press("Close")
         press("Settings")
         tap(mode)

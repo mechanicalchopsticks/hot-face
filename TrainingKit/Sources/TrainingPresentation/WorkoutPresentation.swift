@@ -16,6 +16,7 @@ public enum WorkoutEffect {
 @MainActor
 public struct WorkoutPresentation {
     let operations: WorkoutOperations
+    let progression: ProgressionOperations
     let clock: any WorkoutClock
     let open: () throws -> CoordinatedModelStore
     let effect: (WorkoutEffect) -> Void
@@ -25,6 +26,7 @@ public struct WorkoutPresentation {
         effect: @escaping (WorkoutEffect) -> Void
     ) {
         self.operations = operations
+        self.progression = ProgressionOperations(clock: clock, open: open)
         self.clock = clock
         self.open = open
         self.effect = effect

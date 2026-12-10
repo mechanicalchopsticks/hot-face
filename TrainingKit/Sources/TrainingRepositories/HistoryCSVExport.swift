@@ -1,10 +1,8 @@
 import Foundation
+import TrainingApplication
 import TrainingDomain
 
-public struct HistoryCSVFile: Equatable, Sendable {
-    public let name: String
-    public let data: Data
-}
+public typealias HistoryCSVFile = TrainingApplication.HistoryCSVFile
 
 extension CoordinatedModelStore {
     public func exportHistoryCSV() throws -> [HistoryCSVFile] {

@@ -82,9 +82,9 @@ public final class WorkoutSessionModel {
     public func loadProgression(for exerciseID: UUID?, mode: WeightProgressionMode) {
         do {
             guard let exerciseID,
-                let offer = try presentation.open().progressionOffer(
+                let offer = try presentation.progression.offer(
                     routineID: workout.prescription.routineID, exerciseID: exerciseID, sessionID: workout.id,
-                    clock: presentation.clock, mode: mode)
+                    mode: mode)
             else {
                 progression = nil
                 return
@@ -106,10 +106,10 @@ public final class WorkoutSessionModel {
         mode: WeightProgressionMode
     ) {
         do {
-            try presentation.open().acceptProgressionSuggestion(
+            try presentation.progression.accept(
                 suggestion, load: load, repetitions: repetitions,
                 routineID: workout.prescription.routineID, exerciseID: exerciseID, sessionID: workout.id,
-                clock: presentation.clock, mode: mode)
+                mode: mode)
             progression = nil
             refresh()
         } catch {

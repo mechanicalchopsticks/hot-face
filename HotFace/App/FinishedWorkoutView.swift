@@ -1,8 +1,8 @@
 import SwiftUI
+import TrainingApplication
 import TrainingDomain
 import TrainingInterface
 import TrainingPresentation
-import TrainingRepositories
 
 struct FinishedWorkoutView: View {
     let presentation: WorkoutPresentation
