@@ -3,7 +3,7 @@ Gym companion app
 
 Antes de compilar HotFace, [prepara el compilador de perfiles](GymProfiles/README.md) una vez por copia del repositorio.
 
-[Plan de refactorización y continuidad entre sesiones](openspec/refactoring-plan.md)
+[Plan de refactorización y continuidad entre sesiones](openspec/refactoring-plan.md) · [Arquitectura y dependencias permitidas](TrainingKit/Architecture.md)
 
 ## Almacenamiento durante el desarrollo personal
 
