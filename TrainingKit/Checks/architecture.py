@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-import re
 import subprocess
 import sys
 
@@ -17,12 +16,6 @@ ALLOWED = {
     "TrainingPresentation": {"TrainingDomain", "TrainingApplication", "TrainingRepositories"},
 }
 
-# Match Swift's ordinary, attributed, access-qualified and scoped import declarations.
-IMPORT = re.compile(
-    r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|package|internal|fileprivate|private)\s+)?"
-    r"import\s+(?:(?:class|struct|enum|protocol|func|var|let|typealias)\s+)?(\w+)"
-)
-STORE_ACCESS = re.compile(r"\b(?:openStore|TrainingStoreFactory|TrainingStorage|CoordinatedModelStore|withContext)\b")
 # These files wire services or run diagnostics. Feature UI elsewhere in App is checked by default.
 INTEGRATIONS = {
     APP / name for name in (
@@ -32,15 +25,20 @@ INTEGRATIONS = {
 }
 
 
-def imports(path):
-    for number, line in enumerate(path.read_text().splitlines(), 1):
-        match = IMPORT.match(line)
-        if match:
-            yield number, match[1]
+def source_references(paths):
+    swift = Path(subprocess.check_output(["xcrun", "--find", "swift"], text=True).strip())
+    # Use the parser shipped with the same toolchain as the compiler.
+    host = swift.parent.parent / "lib/swift/host"
+    scanner = Path(__file__).with_name("SwiftSourceReferences.swift").resolve()
+    return json.loads(subprocess.check_output([
+        str(swift), "-I", str(host), "-L", str(host), "-Xlinker", "-rpath", "-Xlinker", str(host),
+        str(scanner), *sorted(paths),
+    ]))
 
 
 def violations():
     manifest = json.loads(subprocess.check_output(["swift", "package", "--package-path", str(PACKAGE), "dump-package"]))
+    owners = {}
     for target in manifest["targets"]:
         if target["type"] == "test":
             continue
@@ -54,20 +52,26 @@ def violations():
                 yield f"{PACKAGE}/Package.swift: {name} cannot depend on {edge}"
 
         for path in (PACKAGE / (target.get("path") or f"Sources/{name}")).rglob("*.swift"):
-            for number, module in imports(path):
-                if ((module in ALLOWED and module not in ALLOWED[name])
-                    or (module == "SwiftData" and name != "TrainingRepositories")
-                    or (module == "SwiftUI" and name != "TrainingInterface")):
-                    yield f"{path}:{number}: {name} cannot import {module}"
+            owners[str(path)] = name
 
-    for path in sorted(set(APP.rglob("*.swift")) - INTEGRATIONS):
-        for number, module in imports(path):
-            if module in {"TrainingRepositories", "SwiftData"}:
-                yield f"{path}:{number}: feature UI cannot import {module}"
-        for number, line in enumerate(path.read_text().splitlines(), 1):
-            match = STORE_ACCESS.search(line.split("//", 1)[0])
-            if match:
-                yield f"{path}:{number}: use an operation or presentation model instead of {match[0]}"
+    for path in set(APP.rglob("*.swift")) - INTEGRATIONS:
+        owners[str(path)] = None
+
+    for path, references in sorted(source_references(owners).items()):
+        owner = owners[path]
+        for entry in references["imports"]:
+            module, line = entry["name"], entry["line"]
+            if owner is None:
+                if module in {"TrainingRepositories", "SwiftData"}:
+                    yield f"{path}:{line}: feature UI cannot import {module}"
+            elif ((module in ALLOWED and module not in ALLOWED[owner])
+                  or (module == "SwiftData" and owner != "TrainingRepositories")
+                  or (module == "SwiftUI" and owner != "TrainingInterface")):
+                yield f"{path}:{line}: {owner} cannot import {module}"
+
+        if owner is None:
+            for entry in references["storeAccesses"]:
+                yield f"{path}:{entry['line']}: use an operation or presentation model instead of {entry['name']}"
 
 
 if __name__ == "__main__":

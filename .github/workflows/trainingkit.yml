@@ -19,7 +19,9 @@ jobs:
       - name: Check architecture boundaries
         env:
           DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-        run: /usr/bin/python3 TrainingKit/Checks/architecture.py
+        run: |
+          /usr/bin/python3 -m unittest discover -s TrainingKit/Checks
+          /usr/bin/python3 TrainingKit/Checks/architecture.py
       - name: Lint Swift sources
         run: git ls-files -z -- '*.swift' | xargs -0 xcrun swift-format lint --strict
       - name: Run TrainingKit tests
