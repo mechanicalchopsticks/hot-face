@@ -32,6 +32,7 @@ final class BandColorUITests: XCTestCase {
             if field == "Routine name" || field == "Day name",
                 let existing = input.value as? String
             {
+                input.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
                 input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count))
             }
             input.typeText(value + "\n")
