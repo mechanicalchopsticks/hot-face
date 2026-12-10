@@ -2,6 +2,8 @@
 
 Use these checks before moving session operations across modules. Each access to the session fixture's store creates a new repository over the same temporary directory. The repository coordinates every operation and opens a fresh context.
 
+See the [step 12 comparison and storage decision](PersistenceBenchmark.md) for the matched Release runs after the refactor.
+
 ## Coverage map
 
 | Risk | Tests in TrainingRepositoryTests | Evidence after reopening |
