@@ -7,11 +7,6 @@ private typealias Gym = TrainingSchemaV1.Gym
 private typealias InventoryRecord = TrainingSchemaV1.InventoryRecord
 private typealias GymSelection = TrainingSchemaV1.GymSelection
 
-public typealias GymProfile = TrainingApplication.GymProfile
-public typealias GymCatalog = TrainingApplication.GymCatalog
-
-public typealias GymProfileError = TrainingApplication.GymProfileError
-
 extension CoordinatedModelStore: GymManaging {
     public func gymCatalog() throws -> GymCatalog {
         try withContext(readGymCatalog)

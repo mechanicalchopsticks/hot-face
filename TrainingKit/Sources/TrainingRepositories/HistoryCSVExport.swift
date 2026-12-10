@@ -2,8 +2,6 @@ import Foundation
 import TrainingApplication
 import TrainingDomain
 
-public typealias HistoryCSVFile = TrainingApplication.HistoryCSVFile
-
 extension CoordinatedModelStore {
     public func exportHistoryCSV() throws -> [HistoryCSVFile] {
         // Read all tables under the same lock so concurrent edits cannot split the export.

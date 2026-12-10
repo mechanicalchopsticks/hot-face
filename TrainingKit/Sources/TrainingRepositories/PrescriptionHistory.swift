@@ -3,8 +3,6 @@ import SwiftData
 import TrainingApplication
 import TrainingDomain
 
-public typealias PrescriptionHistoryEntry = TrainingApplication.PrescriptionHistoryEntry
-
 extension CoordinatedModelStore {
     public func prescriptionChanges() throws -> [PrescriptionHistoryEntry] {
         try withContext { try Self.prescriptionChanges(in: $0) }

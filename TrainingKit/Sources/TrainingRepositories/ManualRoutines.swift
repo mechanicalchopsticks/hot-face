@@ -3,9 +3,6 @@ import SwiftData
 import TrainingApplication
 import TrainingDomain
 
-public typealias ManualRoutine = TrainingApplication.ManualRoutine
-public typealias RoutineEditorError = TrainingApplication.RoutineEditorError
-
 extension ManualRoutine {
     fileprivate init(_ record: TrainingSchemaV1.Routine) throws {
         try self.init(id: record.id, gymID: record.gymID, revision: record.revision, plan: record.plan)

@@ -3,9 +3,6 @@ import SwiftData
 import TrainingApplication
 import TrainingDomain
 
-public typealias WorkoutHistory = TrainingApplication.WorkoutHistory
-public typealias ExerciseProgress = TrainingApplication.ExerciseProgress
-
 extension CoordinatedModelStore: HistoryReading {
     public func historySnapshot() throws -> HistorySnapshot {
         try withContext { context in

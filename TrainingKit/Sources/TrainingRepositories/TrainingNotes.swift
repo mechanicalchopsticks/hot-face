@@ -2,10 +2,6 @@ import Foundation
 import SwiftData
 import TrainingApplication
 
-public typealias TrainingNote = TrainingApplication.TrainingNote
-public typealias NoteEdit = TrainingApplication.NoteEdit
-public typealias NoteEditError = TrainingApplication.NoteEditError
-
 extension TrainingNote {
     init(_ record: TrainingSchemaV1.Note) {
         self.init(
